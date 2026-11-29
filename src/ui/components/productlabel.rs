@@ -180,10 +180,11 @@ pub fn render_product_label(
                         todo!()
                     }
 
+                    // Anyone who reads the products may bookmark one.
                     if app.has_permission(
-                        &chimitheque_types::permission::ProtectedItem::Products,
+                        &chimitheque_types::permission::ProtectedItem::Bookmarks,
                         None,
-                        &ehttp::Method::POST,
+                        &ehttp::Method::PUT,
                         &app.permissions.clone(),
                     ) && ui
                         .add(
