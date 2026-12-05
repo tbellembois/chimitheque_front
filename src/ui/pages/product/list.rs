@@ -195,7 +195,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
                         }
                     });
             });
-        let offset = output.state.offset().y;
+        let offset = output.state.clamped_offset().y;
         let max_offset = output.content_size.y - output.inner_rect.height();
         let near_bottom = offset >= max_offset - 50.0;
 
