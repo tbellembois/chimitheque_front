@@ -4,10 +4,6 @@ use egui_phosphor_icons::icons;
 use elegance::{Badge, BadgeTone, Button, Card};
 use rust_i18n::t;
 
-use crate::config::{
-    APP_CORNER_RADIUS, NORMAL_STROKE, PRODUCT_LABEL_ACTION_WIDTH, PRODUCT_LABEL_INNER_MARGIN,
-    PRODUCT_LABEL_OUTER_MARGIN, PRODUCT_LABEL_PLUS_WIDTH, WEAK_TEXT_COLOR,
-};
 use crate::ui::app::App;
 use crate::utils::first_char;
 

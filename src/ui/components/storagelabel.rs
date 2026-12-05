@@ -1,17 +1,10 @@
 use chimitheque_types::storage::Storage;
 use egui::{RichText, TextBuffer, Vec2};
-use egui_extras::{Column, TableBuilder};
 use egui_phosphor_icons::icons;
 use elegance::{Button, Card};
 use rust_i18n::t;
 
-use crate::config::{
-    APP_CORNER_RADIUS, NORMAL_STROKE, STORAGE_LABEL_ACTION_WIDTH, STORAGE_LABEL_INNER_MARGIN,
-    STORAGE_LABEL_OUTER_MARGIN, STORAGE_LABEL_PLUS_WIDTH,
-};
 use crate::ui::app::App;
-use crate::ui::widgets::buttonwithicon::button_with_icon;
-use crate::ui::widgets::size::Size;
 use crate::utils::first_char;
 
 pub fn render_storage_label(
@@ -20,36 +13,9 @@ pub fn render_storage_label(
     _frame: &mut eframe::Frame,
     storage: Storage,
 ) {
-    let storage_label_outer_margin = *STORAGE_LABEL_OUTER_MARGIN.get().unwrap();
-    let storage_label_inner_margin = *STORAGE_LABEL_INNER_MARGIN.get().unwrap();
-    let storage_label_plus_width = *STORAGE_LABEL_PLUS_WIDTH.get().unwrap();
-    let storage_label_action_width = *STORAGE_LABEL_ACTION_WIDTH.get().unwrap();
-    let app_corner_radius = *APP_CORNER_RADIUS.get().unwrap();
-    let normal_stroke = *NORMAL_STROKE.get().unwrap();
-
-    let window_available_width = app.state.central_panel_rect.width();
-
-    let label_width = window_available_width - (2.0 * storage_label_outer_margin.leftf());
-    let available_space_for_cols = label_width - (2.0 * storage_label_inner_margin.leftf());
-    let available_space_for_dyn_cols =
-        available_space_for_cols - storage_label_plus_width - storage_label_action_width;
-    let available_space_for_dyn_cols_in_percent = available_space_for_dyn_cols / 100.0;
-
-    // egui's ui.group does not support margins, so we use a custom frame instead.
-    let custom_group_frame = egui::Frame::new()
-        .inner_margin(storage_label_inner_margin)
-        .outer_margin(storage_label_outer_margin)
-        .corner_radius(app_corner_radius)
-        .stroke(normal_stroke);
-
     let storage_card_shown = app
         .storage_state
         .storage_cards_shown
-        .contains(&storage.storage_id.unwrap_or_default());
-
-    let storage_card_actions_shown = app
-        .storage_state
-        .storage_cards_actions_shown
         .contains(&storage.storage_id.unwrap_or_default());
 
     let hint_color = ui.visuals().weak_text_color.unwrap_or_else(|| {

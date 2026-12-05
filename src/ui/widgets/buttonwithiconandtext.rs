@@ -11,7 +11,6 @@ pub fn button_with_icon_and_text(
 ) -> egui::Response {
     let widgets = &ui.visuals().widgets;
 
-    let _normal_bg = widgets.inactive.bg_fill;
     let normal_stroke = widgets.noninteractive.bg_stroke;
     let hovered_stroke = widgets.hovered.fg_stroke;
 

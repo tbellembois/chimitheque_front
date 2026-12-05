@@ -9,9 +9,7 @@ use crate::{
 };
 use egui::{Margin, Rect, RichText, TextBuffer};
 use egui_phosphor_icons::icons;
-use elegance::{
-    Button, Card, Popover, PopoverSide, TabBar, Theme, ThemeSwitcher,
-};
+use elegance::{Button, Card, Popover, PopoverSide, TabBar, Theme, ThemeSwitcher};
 use rust_i18n::t;
 
 pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
@@ -27,10 +25,10 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
     // let viewport_rect = ui.viewport_rect();
     // ui.label(format!("viewport_rect: {:?}", viewport_rect));
 
-    let app_top_margin = *APP_TOP_MARGIN.get().unwrap();
-    let app_side_margin = *APP_SIDE_MARGIN.get().unwrap();
-    let header_bottom_margin = *HEADER_BOTTOM_MARGIN.get().unwrap();
-    let error_color = *ERROR_COLOR.get().unwrap();
+    let app_top_margin = APP_TOP_MARGIN;
+    let app_side_margin = APP_SIDE_MARGIN;
+    let header_bottom_margin = HEADER_BOTTOM_MARGIN;
+    let error_color = ERROR_COLOR;
 
     let top_panel_response = egui::Panel::top("top_panel")
         .frame(
@@ -177,9 +175,8 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
                             app.state.action.push_back(Action::GetPeople);
                             app.state.active_page = Page::PeopleList;
                         }
-                        _ => {
-                            unreachable!()
-                        }
+                        // The tab bar only has the six tabs above.
+                        _ => {}
                     }
 
                     app.state.previous_tab = app.state.active_tab;

@@ -1,4 +1,4 @@
-use egui::{RichText, TextBuffer};
+use egui::RichText;
 use egui_phosphor_icons::icons;
 use elegance::{Accent, Button, ButtonSize};
 use rust_i18n::t;
@@ -10,10 +10,6 @@ use crate::{
         app::App,
         components::storagelabel::render_storage_label,
         state::{Action, Page},
-        widgets::{
-            buttonwithiconandtext::button_with_icon_and_text,
-            clickablelabelwithiconandtext::clickable_label_with_icon_and_text, size::Size,
-        },
     },
     utils::first_char,
 };
@@ -204,8 +200,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         ui.add_space(20.0);
 
         let central_panel_width = app.state.central_panel_rect.width();
-        let col_width =
-            (central_panel_width / 2.0) - 10.0 - f32::from(*APP_SIDE_MARGIN.get().unwrap());
+        let col_width = (central_panel_width / 2.0) - 10.0 - f32::from(APP_SIDE_MARGIN);
 
         let output = egui::ScrollArea::vertical()
             .id_salt("storages_scrollarea")

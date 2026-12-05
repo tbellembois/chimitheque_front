@@ -80,6 +80,8 @@ pub fn get_people(
     });
 }
 
+// Not used by the forms yet.
+#[allow(dead_code)]
 pub fn load_suggestions(
     shared_suggestions: &SharedSelect2Items,
     limit: usize,

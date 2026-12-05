@@ -10,18 +10,9 @@ use crate::api::storage::{export_storages, get_storages};
 use crate::api::storelocation::get_store_locations;
 use crate::api::versioninfo::get_version_info;
 use crate::config::{
-    APP_BOTTOM_MARGIN, APP_CORNER_RADIUS, APP_SIDE_MARGIN, APP_TOP_MARGIN,
-    CREATE_PRODUCT_FORM_CORNER_RADIUS, CREATE_PRODUCT_FORM_DESIRED_WIDTH,
-    CREATE_PRODUCT_FORM_INNER_MARGIN, CREATE_PRODUCT_FORM_WIDGET_HORIZONTAL_SPACING,
-    CREATE_PRODUCT_FORM_WIDGET_VERTICAL_SPACING, ERROR_COLOR, FAINT_BG_COLOR, HEADER_BOTTOM_MARGIN,
-    HOVERED_BG_COLOR, HOVERED_STROKE, INFO_COLOR, INPUT_FILLED_STROKE, NORMAL_BG_COLOR,
-    NORMAL_STROKE, PRODUCT_LABEL_ACTION_WIDTH, PRODUCT_LABEL_INNER_MARGIN,
-    PRODUCT_LABEL_OUTER_MARGIN, PRODUCT_LABEL_PLUS_WIDTH, SEARCH_FORM_INNER_MARGIN,
-    SEARCH_FORM_WIDGET_HORIZONTAL_SPACING, SEARCH_FORM_WIDGET_VERTICAL_SPACING, SEARCH_FORM_WIDTH,
-    SELECT2_BORDER_WHEN_SELECTED_CORNER_RADIUS, SELECT2_BORDER_WHEN_SELECTED_MARGIN,
-    SELECT2_BORDER_WHEN_SELECTED_STROKE, SELECTED_BG_COLOR, SELECTED_STROKE,
-    STORAGE_LABEL_ACTION_WIDTH, STORAGE_LABEL_INNER_MARGIN, STORAGE_LABEL_OUTER_MARGIN,
-    STORAGE_LABEL_PLUS_WIDTH, WEAK_TEXT_COLOR,
+    FAINT_BG_COLOR, HOVERED_BG_COLOR, HOVERED_STROKE, INPUT_FILLED_STROKE, NORMAL_BG_COLOR,
+    NORMAL_STROKE, SELECT2_BORDER_WHEN_SELECTED_STROKE, SELECTED_BG_COLOR, SELECTED_STROKE,
+    WEAK_TEXT_COLOR,
 };
 use crate::download::download_csv;
 use crate::types::{
@@ -48,7 +39,7 @@ use chimitheque_types::storage::Storage;
 use chimitheque_types::storelocation::StoreLocation;
 use chimitheque_types::versioninfo::VersionInfo;
 use eframe::CreationContext;
-use egui::{CornerRadius, Id, Stroke, TextureHandle};
+use egui::{Id, Stroke, TextureHandle};
 use rust_i18n::t;
 use std::collections::HashMap;
 use std::error::Error;
@@ -59,14 +50,13 @@ use wasm_rs_shared_channel::spsc::{Receiver, Sender, channel};
 
 static START: Once = Once::new();
 
-#[derive(Default)]
 pub struct App {
     // Application state.
     pub state: ApplicationState,
 
     // Channel for communication between application and functions.
-    pub channel_sender: Option<Sender<i32>>,
-    pub channel_receiver: Option<Receiver<i32>>,
+    pub channel_sender: Sender<i32>,
+    pub channel_receiver: Receiver<i32>,
 
     // Image textures.
     pub textures: HashMap<String, TextureHandle>,
@@ -208,21 +198,28 @@ impl App {
             search_form,
             create_product_form,
 
-            channel_sender: Some(channel_sender),
-            channel_receiver: Some(channel_receiver),
+            channel_sender,
+            channel_receiver,
             textures,
-            ..Default::default()
+
+            version_info: SharedVersionInfo::default(),
+            connected_user: SharedPerson::default(),
+            permissions: SharedPermissionList::default(),
+
+            product_state: ProductState::default(),
+            storage_state: StorageState::default(),
+            store_location_state: StoreLocationState::default(),
+            entity_state: EntityState::default(),
+            people_state: PeopleState::default(),
+            pubchem_state: PubchemState::default(),
+
+            in_flight: 0,
         }
     }
 
     /// Returns the in-flight counter sender.
-    /// # Panics
-    /// Panics if called before `App::new()` initialises the channel, which
-    /// cannot happen in normal operation.
     fn sender(&self) -> Sender<i32> {
-        self.channel_sender
-            .clone()
-            .unwrap_or_else(|| unreachable!("channel_sender is None — called before App::new()"))
+        self.channel_sender.clone()
     }
 
     // Check if the user has permission to perform an action on a given entity.
@@ -257,7 +254,7 @@ impl App {
         permissions_lock.push(Permission {
             unique_id: atomic::get_next_id(),
             status: PermissionStatus::ToRetrieve,
-            item: permission_item.clone(),
+            item: *permission_item,
             entity: permission_entity,
             http_method: http_method.clone(),
             granted: false,
@@ -562,36 +559,10 @@ impl eframe::App for App {
             NORMAL_STROKE.get_or_init(|| widgets.noninteractive.bg_stroke);
             HOVERED_STROKE.get_or_init(|| widgets.hovered.fg_stroke);
             SELECTED_STROKE.get_or_init(|| selection.stroke);
-            INFO_COLOR.get_or_init(|| egui::Color32::from_rgb(60, 180, 95));
-            ERROR_COLOR.get_or_init(|| egui::Color32::from_rgb(220, 70, 70));
-            APP_TOP_MARGIN.get_or_init(|| 20);
-            APP_BOTTOM_MARGIN.get_or_init(|| 10);
-            APP_SIDE_MARGIN.get_or_init(|| 50);
-            HEADER_BOTTOM_MARGIN.get_or_init(|| 20);
-            APP_CORNER_RADIUS.get_or_init(|| CornerRadius::same(5));
-            PRODUCT_LABEL_INNER_MARGIN.get_or_init(|| egui::Margin::symmetric(20, 10));
-            PRODUCT_LABEL_OUTER_MARGIN.get_or_init(|| egui::Margin::symmetric(50, 5));
-            PRODUCT_LABEL_PLUS_WIDTH.get_or_init(|| 50.0);
-            PRODUCT_LABEL_ACTION_WIDTH.get_or_init(|| 50.0);
-            STORAGE_LABEL_INNER_MARGIN.get_or_init(|| egui::Margin::symmetric(20, 10));
-            STORAGE_LABEL_OUTER_MARGIN.get_or_init(|| egui::Margin::symmetric(50, 5));
-            STORAGE_LABEL_PLUS_WIDTH.get_or_init(|| 50.0);
-            STORAGE_LABEL_ACTION_WIDTH.get_or_init(|| 50.0);
-            SEARCH_FORM_WIDTH.get_or_init(|| 925.0);
-            SEARCH_FORM_INNER_MARGIN.get_or_init(|| egui::Margin::symmetric(20, 20));
-            SEARCH_FORM_WIDGET_HORIZONTAL_SPACING.get_or_init(|| 20.0);
-            SEARCH_FORM_WIDGET_VERTICAL_SPACING.get_or_init(|| 20.0);
-            CREATE_PRODUCT_FORM_DESIRED_WIDTH.get_or_init(|| 925.0);
-            CREATE_PRODUCT_FORM_INNER_MARGIN.get_or_init(|| egui::Margin::symmetric(20, 20));
-            CREATE_PRODUCT_FORM_CORNER_RADIUS.get_or_init(|| 5.0);
-            CREATE_PRODUCT_FORM_WIDGET_HORIZONTAL_SPACING.get_or_init(|| 20.0);
-            CREATE_PRODUCT_FORM_WIDGET_VERTICAL_SPACING.get_or_init(|| 20.0);
             SELECT2_BORDER_WHEN_SELECTED_STROKE.get_or_init(|| Stroke {
                 width: 4.0,
                 color: selection.bg_fill,
             });
-            SELECT2_BORDER_WHEN_SELECTED_MARGIN.get_or_init(|| egui::Margin::symmetric(5, 5));
-            SELECT2_BORDER_WHEN_SELECTED_CORNER_RADIUS.get_or_init(|| 5.0);
             INPUT_FILLED_STROKE.get_or_init(|| Stroke {
                 width: 4.0,
                 color: selection.bg_fill,
@@ -621,12 +592,10 @@ impl eframe::App for App {
         });
 
         // Drain all pending loading-counter messages.
-        if let Some(channel_receiver) = self.channel_receiver.as_ref() {
-            while let Ok(Some(delta)) = channel_receiver.recv(Some(Duration::ZERO)) {
-                self.in_flight += delta;
-                if self.in_flight < 0 {
-                    self.in_flight = 0;
-                }
+        while let Ok(Some(delta)) = self.channel_receiver.recv(Some(Duration::ZERO)) {
+            self.in_flight += delta;
+            if self.in_flight < 0 {
+                self.in_flight = 0;
             }
         }
         if self.in_flight == 0 {

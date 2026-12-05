@@ -3,7 +3,6 @@ use std::collections::VecDeque;
 use egui::{Pos2, Rect};
 use elegance::BuiltInTheme;
 
-
 // Applications pages.
 #[derive(Debug, Default)]
 pub enum Page {

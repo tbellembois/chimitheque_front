@@ -4,7 +4,7 @@ use chimitheque_utils::{
     inchi::{is_inchi, is_inchikey},
     smiles::is_smiles,
 };
-use egui::{Color32, Margin, Response, Stroke, TextBuffer};
+use egui::{Color32, Response, Stroke, TextBuffer};
 use egui_phosphor_icons::icons;
 use egui_select2::select2::{Configuration, EguiSelect2};
 use elegance::Card;
@@ -13,9 +13,8 @@ use std::sync::{Arc, Mutex};
 
 use crate::{
     config::{
-        CREATE_PRODUCT_FORM_CORNER_RADIUS, CREATE_PRODUCT_FORM_DESIRED_WIDTH,
-        CREATE_PRODUCT_FORM_INNER_MARGIN, CREATE_PRODUCT_FORM_WIDGET_HORIZONTAL_SPACING,
-        CREATE_PRODUCT_FORM_WIDGET_VERTICAL_SPACING, FAINT_BG_COLOR,
+        CREATE_PRODUCT_FORM_DESIRED_WIDTH, CREATE_PRODUCT_FORM_INNER_MARGIN,
+        CREATE_PRODUCT_FORM_WIDGET_HORIZONTAL_SPACING, CREATE_PRODUCT_FORM_WIDGET_VERTICAL_SPACING,
         SELECT2_BORDER_WHEN_SELECTED_CORNER_RADIUS, SELECT2_BORDER_WHEN_SELECTED_MARGIN,
         SELECT2_BORDER_WHEN_SELECTED_STROKE,
     },
@@ -81,17 +80,8 @@ impl CreateProductForm {
                     color: Color32::TRANSPARENT,
                 },
             ),
-            border_when_selected_margin: *SELECT2_BORDER_WHEN_SELECTED_MARGIN.get().unwrap_or(
-                &Margin {
-                    top: 0,
-                    right: 0,
-                    bottom: 0,
-                    left: 0,
-                },
-            ),
-            border_when_selected_corner_radius: *SELECT2_BORDER_WHEN_SELECTED_CORNER_RADIUS
-                .get()
-                .unwrap_or(&0.0f32),
+            border_when_selected_margin: SELECT2_BORDER_WHEN_SELECTED_MARGIN,
+            border_when_selected_corner_radius: SELECT2_BORDER_WHEN_SELECTED_CORNER_RADIUS,
         };
 
         self.create_product_tag_widget.selected_layout = layout.clone();
@@ -382,22 +372,17 @@ impl CreateProductForm {
         application_state: &mut ApplicationState,
     ) -> Response {
         // Get config values from static OnceLock variables
-        let create_product_form_desired_width = *CREATE_PRODUCT_FORM_DESIRED_WIDTH.get().unwrap();
-        let create_product_form_inner_margin = *CREATE_PRODUCT_FORM_INNER_MARGIN.get().unwrap();
-        let create_product_form_corner_radius = *CREATE_PRODUCT_FORM_CORNER_RADIUS.get().unwrap();
+        let create_product_form_desired_width = CREATE_PRODUCT_FORM_DESIRED_WIDTH;
+        let create_product_form_inner_margin = CREATE_PRODUCT_FORM_INNER_MARGIN;
         let create_product_form_widget_horizontal_spacing =
-            *CREATE_PRODUCT_FORM_WIDGET_HORIZONTAL_SPACING.get().unwrap();
+            CREATE_PRODUCT_FORM_WIDGET_HORIZONTAL_SPACING;
         let create_product_form_widget_vertical_spacing =
-            *CREATE_PRODUCT_FORM_WIDGET_VERTICAL_SPACING.get().unwrap();
-        let _faint_bg_color = *FAINT_BG_COLOR.get().unwrap();
+            CREATE_PRODUCT_FORM_WIDGET_VERTICAL_SPACING;
 
         // Calculate create product form outer x margin to center it horizontally.
         let create_product_form_outer_x_margin = (application_state.central_panel_rect.width()
             - create_product_form_desired_width)
             / 2.0;
-
-        let widgets = &ui.visuals().widgets;
-        let normal_stroke = widgets.noninteractive.bg_stroke;
 
         // Calculate search form size and position (ie. rect).
         let create_product_form_top_left = application_state.central_panel_rect.left_top()

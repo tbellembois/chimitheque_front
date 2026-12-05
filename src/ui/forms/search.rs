@@ -1,4 +1,4 @@
-use egui::{Color32, Margin, Response, Stroke, TextBuffer};
+use egui::{Color32, Response, Stroke, TextBuffer};
 use egui_phosphor_icons::icons;
 use egui_select2::select2::EguiSelect2;
 use elegance::{Accent, Button, ButtonSize, Card, SegmentedControl, SegmentedSize};
@@ -8,11 +8,10 @@ use std::sync::Arc;
 use crate::{
     api::symbol::format_suggestion,
     config::{
-        APP_CORNER_RADIUS, FAINT_BG_COLOR, INPUT_FILLED_STROKE, NORMAL_STROKE,
-        SEARCH_FORM_INNER_MARGIN, SEARCH_FORM_WIDGET_HORIZONTAL_SPACING,
-        SEARCH_FORM_WIDGET_VERTICAL_SPACING, SEARCH_FORM_WIDTH,
-        SELECT2_BORDER_WHEN_SELECTED_CORNER_RADIUS, SELECT2_BORDER_WHEN_SELECTED_MARGIN,
-        SELECT2_BORDER_WHEN_SELECTED_STROKE,
+        APP_CORNER_RADIUS, INPUT_FILLED_STROKE, SEARCH_FORM_INNER_MARGIN,
+        SEARCH_FORM_WIDGET_HORIZONTAL_SPACING, SEARCH_FORM_WIDGET_VERTICAL_SPACING,
+        SEARCH_FORM_WIDTH, SELECT2_BORDER_WHEN_SELECTED_CORNER_RADIUS,
+        SELECT2_BORDER_WHEN_SELECTED_MARGIN, SELECT2_BORDER_WHEN_SELECTED_STROKE,
     },
     types::ProductType,
     ui::state::{Action, ApplicationState, Page},
@@ -56,17 +55,8 @@ impl SearchForm {
                     color: Color32::TRANSPARENT,
                 },
             ),
-            border_when_selected_margin: *SELECT2_BORDER_WHEN_SELECTED_MARGIN.get().unwrap_or(
-                &Margin {
-                    top: 0,
-                    right: 0,
-                    bottom: 0,
-                    left: 0,
-                },
-            ),
-            border_when_selected_corner_radius: *SELECT2_BORDER_WHEN_SELECTED_CORNER_RADIUS
-                .get()
-                .unwrap_or(&0.0f32),
+            border_when_selected_margin: SELECT2_BORDER_WHEN_SELECTED_MARGIN,
+            border_when_selected_corner_radius: SELECT2_BORDER_WHEN_SELECTED_CORNER_RADIUS,
         };
 
         self.search_store_location_widget.selected_layout = layout.clone();
@@ -208,12 +198,12 @@ impl SearchForm {
             is_expanded: false,
             search_offset: 0,
             search_limit: 20,
-            search_part_of_name: Default::default(),
-            search_barecode: Default::default(),
+            search_part_of_name: String::default(),
+            search_barecode: String::default(),
             search_product_cmr: Default::default(),
             search_product_to_destroy: Default::default(),
             search_product_borrowed: Default::default(),
-            search_product_type: Default::default(),
+            search_product_type: ProductType::default(),
             search_product_type_index: 0,
         }
     }
@@ -224,16 +214,12 @@ impl SearchForm {
         application_state: &mut ApplicationState,
     ) -> Response {
         // Get config values from static OnceLock variables
-        let search_form_width = *SEARCH_FORM_WIDTH.get().unwrap();
-        let search_form_inner_margin = *SEARCH_FORM_INNER_MARGIN.get().unwrap();
-        let search_form_widget_horizontal_spacing =
-            *SEARCH_FORM_WIDGET_HORIZONTAL_SPACING.get().unwrap();
-        let search_form_widget_vertical_spacing =
-            *SEARCH_FORM_WIDGET_VERTICAL_SPACING.get().unwrap();
-        let app_corner_radius = *APP_CORNER_RADIUS.get().unwrap();
-        let _faint_bg_color = *FAINT_BG_COLOR.get().unwrap();
-        let _normal_stroke = *NORMAL_STROKE.get().unwrap();
-        let input_filled_stroke = *INPUT_FILLED_STROKE.get().unwrap();
+        let search_form_width = SEARCH_FORM_WIDTH;
+        let search_form_inner_margin = SEARCH_FORM_INNER_MARGIN;
+        let search_form_widget_horizontal_spacing = SEARCH_FORM_WIDGET_HORIZONTAL_SPACING;
+        let search_form_widget_vertical_spacing = SEARCH_FORM_WIDGET_VERTICAL_SPACING;
+        let app_corner_radius = APP_CORNER_RADIUS;
+        let input_filled_stroke = INPUT_FILLED_STROKE.get().copied().unwrap_or(Stroke::NONE);
 
         // Calculate search form outer x margin to center it horizontally.
         let search_form_outer_x_margin =
@@ -276,13 +262,13 @@ impl SearchForm {
 
                         egui::Grid::new("search_form_grid")
                             .min_col_width(
-                                (SEARCH_FORM_WIDTH.get().unwrap()
+                                (SEARCH_FORM_WIDTH
                                     - (2.0 * search_form_inner_margin.leftf())
                                     - (5.0 * search_form_widget_horizontal_spacing))
                                     / 3.0,
                             )
                             .max_col_width(
-                                (SEARCH_FORM_WIDTH.get().unwrap()
+                                (SEARCH_FORM_WIDTH
                                     - (2.0 * search_form_inner_margin.leftf())
                                     - (5.0 * search_form_widget_horizontal_spacing))
                                     / 3.0,
