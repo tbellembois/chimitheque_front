@@ -1,13 +1,9 @@
 //! Create product form.
 use base64::{Engine, engine::general_purpose};
-use chimitheque_utils::{
-    inchi::{is_inchi, is_inchikey},
-    smiles::is_smiles,
-};
 use egui::{Color32, Response, Stroke, TextBuffer};
 use egui_phosphor_icons::icons;
-use egui_select2::select2::{Configuration, EguiSelect2};
-use elegance::Card;
+use egui_select2::select2::{Configuration, EguiSelect2, ValidateNewItemFn};
+use elegance::{Badge, BadgeTone, Button, ButtonSize, Card, Checkbox};
 use rust_i18n::t;
 use std::sync::{Arc, Mutex};
 
@@ -22,11 +18,9 @@ use crate::{
     types::ProductType,
     ui::{
         state::ApplicationState,
-        widgets::{
-            buttonwithiconandtext::button_with_icon_and_text, icon::icon,
-            invalidinputlabel::invalid_input_label, size::Size,
-        },
+        validators::{self, inchi, inchikey, smiles},
     },
+    utils::first_char,
 };
 
 #[derive(Default)]
@@ -65,9 +59,26 @@ pub struct CreateProductForm {
     pub create_product_restricted: bool,
     pub create_product_radioactive: bool,
 
-    pub inchi_is_valid: bool,
-    pub inchikey_is_valid: bool,
-    pub smiles_is_valid: bool,
+    pub create_product_concentration: f64,
+    pub create_product_unit_concentration_widget: EguiSelect2,
+    pub create_product_number_per_carton: i64,
+    pub create_product_number_per_bag: i64,
+
+    pub create_product_producer_widget: EguiSelect2,
+    pub create_product_producer_ref_widget: EguiSelect2,
+    /// Producer whose references the producer reference select lists.
+    pub create_product_producer_ref_producer_id: Option<u64>,
+    pub create_product_supplier_widget: EguiSelect2,
+    pub create_product_supplier_refs_widget: EguiSelect2,
+    /// Supplier whose references the supplier references select lists.
+    pub create_product_supplier_refs_supplier_id: Option<u64>,
+
+    /// Validation error of the `InChI` field, if any.
+    pub inchi_error: Option<String>,
+    /// Validation error of the `InChIKey` field, if any.
+    pub inchikey_error: Option<String>,
+    /// Validation error of the SMILES field, if any.
+    pub smiles_error: Option<String>,
 }
 
 impl CreateProductForm {
@@ -101,7 +112,13 @@ impl CreateProductForm {
         self.create_product_symbol_widget.selected_layout = layout.clone();
         self.create_product_hazard_statement_widget.selected_layout = layout.clone();
         self.create_product_precautionary_statement_widget
-            .selected_layout = layout;
+            .selected_layout = layout.clone();
+        self.create_product_unit_concentration_widget
+            .selected_layout = layout.clone();
+        self.create_product_producer_widget.selected_layout = layout.clone();
+        self.create_product_producer_ref_widget.selected_layout = layout.clone();
+        self.create_product_supplier_widget.selected_layout = layout.clone();
+        self.create_product_supplier_refs_widget.selected_layout = layout;
     }
 
     pub fn new() -> Self {
@@ -123,7 +140,7 @@ impl CreateProductForm {
                 t!("select2_hint_tag").as_str(),
                 Some(translations.clone()),
                 None,
-                None,
+                Some(Arc::new(validators::tag::validate)),
                 Some(Configuration {
                     multiple: true,
                     read_only: false,
@@ -149,7 +166,7 @@ impl CreateProductForm {
                 t!("select2_hint_name").as_str(),
                 Some(translations.clone()),
                 None,
-                None,
+                Some(Arc::new(validators::name::validate)),
                 Some(Configuration {
                     multiple: false,
                     read_only: false,
@@ -162,7 +179,7 @@ impl CreateProductForm {
                 t!("select2_hint_synonym").as_str(),
                 Some(translations.clone()),
                 None,
-                None,
+                Some(Arc::new(validators::name::validate)),
                 Some(Configuration {
                     multiple: true,
                     read_only: false,
@@ -175,7 +192,7 @@ impl CreateProductForm {
                 t!("select2_hint_empirical_formula").as_str(),
                 Some(translations.clone()),
                 None,
-                None,
+                Some(Arc::new(validators::empiricalformula::validate)),
                 Some(Configuration {
                     multiple: false,
                     read_only: false,
@@ -188,7 +205,7 @@ impl CreateProductForm {
                 t!("select2_hint_linear_formula").as_str(),
                 Some(translations.clone()),
                 None,
-                None,
+                Some(Arc::new(validators::linearformula::validate)),
                 Some(Configuration {
                     multiple: false,
                     read_only: false,
@@ -201,7 +218,7 @@ impl CreateProductForm {
                 t!("select2_hint_cas_number").as_str(),
                 Some(translations.clone()),
                 None,
-                None,
+                Some(Arc::new(validators::casnumber::validate)),
                 Some(Configuration {
                     multiple: false,
                     read_only: false,
@@ -214,7 +231,7 @@ impl CreateProductForm {
                 t!("select2_hint_ce_number").as_str(),
                 Some(translations.clone()),
                 None,
-                None,
+                Some(Arc::new(validators::cenumber::validate)),
                 Some(Configuration {
                     multiple: false,
                     read_only: false,
@@ -266,7 +283,7 @@ impl CreateProductForm {
                 t!("select2_hint_class_of_compound").as_str(),
                 Some(translations.clone()),
                 None,
-                None,
+                Some(Arc::new(validators::classofcompound::validate)),
                 Some(Configuration {
                     multiple: true,
                     read_only: false,
@@ -326,9 +343,78 @@ impl CreateProductForm {
                 }),
                 None,
             ),
+            create_product_unit_concentration_widget: EguiSelect2::new(
+                Arc::new(crate::api::unitconcentration::load_suggestions),
+                t!("select2_hint_unit_concentration").as_str(),
+                Some(translations.clone()),
+                None,
+                None,
+                Some(Configuration {
+                    multiple: false,
+                    read_only: true,
+                    ..Default::default()
+                }),
+                None,
+            ),
+            create_product_producer_widget: EguiSelect2::new(
+                Arc::new(crate::api::producer::load_suggestions),
+                t!("select2_hint_producer").as_str(),
+                Some(translations.clone()),
+                None,
+                None,
+                Some(Configuration {
+                    multiple: false,
+                    read_only: true,
+                    ..Default::default()
+                }),
+                None,
+            ),
+            // Enabled, with its loader, once a producer is selected.
+            create_product_producer_ref_widget: EguiSelect2::new(
+                Arc::new(|_, _, _, _| ()),
+                t!("select2_hint_producer_ref").as_str(),
+                Some(translations.clone()),
+                None,
+                None,
+                Some(Configuration {
+                    multiple: false,
+                    read_only: false,
+                    disabled: true,
+                    ..Default::default()
+                }),
+                None,
+            ),
+            create_product_supplier_widget: EguiSelect2::new(
+                Arc::new(crate::api::supplier::load_suggestions),
+                t!("select2_hint_supplier").as_str(),
+                Some(translations.clone()),
+                None,
+                None,
+                Some(Configuration {
+                    multiple: false,
+                    read_only: true,
+                    ..Default::default()
+                }),
+                None,
+            ),
+            // Enabled, with its loader, once a supplier is selected.
+            create_product_supplier_refs_widget: EguiSelect2::new(
+                Arc::new(|_, _, _, _| ()),
+                t!("select2_hint_supplier_ref").as_str(),
+                Some(translations.clone()),
+                None,
+                None,
+                Some(Configuration {
+                    multiple: true,
+                    read_only: false,
+                    disabled: true,
+                    ..Default::default()
+                }),
+                None,
+            ),
 
             // Initialize all remaining fields
-            create_product_type: ProductType::default(),
+            create_product_type: ProductType::Chemical,
             create_product_msds_link: String::default(),
             create_product_producer_sheet: String::default(),
             create_product_disposal_comment: String::default(),
@@ -344,10 +430,15 @@ impl CreateProductForm {
             create_product_3d_formula_link: String::default(),
             create_product_molecule_picture: Arc::new(Mutex::new(None)),
             create_product_molecule_base64_picture: None,
+            create_product_concentration: 0.0,
+            create_product_number_per_carton: 0,
+            create_product_number_per_bag: 0,
+            create_product_producer_ref_producer_id: None,
+            create_product_supplier_refs_supplier_id: None,
 
-            inchi_is_valid: true,
-            inchikey_is_valid: true,
-            smiles_is_valid: true,
+            inchi_error: None,
+            inchikey_error: None,
+            smiles_error: None,
         }
     }
 
@@ -356,9 +447,12 @@ impl CreateProductForm {
     /// 1. Calculating and positioning the form container within the application window
     /// 2. Rendering all form widgets including:
     ///    - Product type selection (Chemical/Biological/Consumable)
-    ///    - Tag, category, and name selection fields
-    ///    - Chemical identifiers (`InChI`, `InChIKey`, SMILES)
-    ///    - Molecular properties (weight, temperature)
+    ///    - The fields of the selected product type, as documented in
+    ///      `chimitheque_types::product::Product`: tags, category, name and
+    ///      synonyms for all types; chemical identifiers (`InChI`, `InChIKey`,
+    ///      SMILES), formulas, molecular weight and concentration for chemicals;
+    ///      temperature, producer and supplier references for biologicals;
+    ///      numbers per carton and per bag for consumables
     ///    - File upload for molecule images
     ///    - Action buttons (Cancel/Create)
     /// 3. Handling user interactions and validation states
@@ -455,6 +549,16 @@ impl CreateProductForm {
 
                                 ui.add_space(create_product_form_widget_vertical_spacing);
 
+                                // Fields shown for each product type, as documented in the
+                                // `chimitheque_types::product::Product` struct.
+                                let is_chemical =
+                                    self.create_product_type == ProductType::Chemical;
+                                let is_biological =
+                                    self.create_product_type == ProductType::Biological;
+                                let is_consumable =
+                                    self.create_product_type == ProductType::Consumable;
+                                let is_chemical_or_biological = is_chemical || is_biological;
+
                                 // Grid layout for the main form fields (2 columns)
                                 egui::Grid::new("create_product_form_grid")
                                     .min_col_width(
@@ -471,7 +575,7 @@ impl CreateProductForm {
                                     ])
                                     .striped(false)
                                     .show(ui, |ui| {
-                                        // Left column form fields
+                                        // Tags and category (all).
                                         self.create_product_tag_widget.configuration.min_size =
                                             egui::vec2(ui.available_width(), 0.0);
                                         self.create_product_tag_widget.ui(ui);
@@ -481,311 +585,408 @@ impl CreateProductForm {
                                         self.create_product_category_widget.ui(ui);
                                         ui.end_row();
 
-                                        // Special layout for name field with asterisk icon
+                                        // Name, required, and synonyms (all).
                                         egui::Frame::group(ui.style())
                                             .stroke(egui::Stroke::NONE)
                                             .show(ui, |ui| {
-                                                icon(
-                                                    ui,
-                                                    icons::ASTERISK.regular().text(),
-                                                    &Size::Small,
-                                                );
+                                                ui.label(icons::ASTERISK.regular());
                                                 self.create_product_name_widget
                                                     .configuration
                                                     .min_size =
                                                     egui::vec2(ui.available_width(), 0.0);
                                                 self.create_product_name_widget.ui(ui);
                                             });
-
                                         self.create_product_synonym_widget.configuration.min_size =
                                             egui::vec2(ui.available_width(), 0.0);
                                         self.create_product_synonym_widget.ui(ui);
                                         ui.end_row();
 
-                                        // Chemical identifier fields
-                                        self.create_product_empirical_formula_widget
-                                            .configuration
-                                            .min_size = egui::vec2(ui.available_width(), 0.0);
-                                        self.create_product_empirical_formula_widget.ui(ui);
-                                        self.create_product_linear_formula_widget
-                                            .configuration
-                                            .min_size = egui::vec2(ui.available_width(), 0.0);
-                                        self.create_product_linear_formula_widget.ui(ui);
-                                        ui.end_row();
+                                        if is_chemical {
+                                            // Formulas.
+                                            self.create_product_empirical_formula_widget
+                                                .configuration
+                                                .min_size = egui::vec2(ui.available_width(), 0.0);
+                                            self.create_product_empirical_formula_widget.ui(ui);
+                                            self.create_product_linear_formula_widget
+                                                .configuration
+                                                .min_size = egui::vec2(ui.available_width(), 0.0);
+                                            self.create_product_linear_formula_widget.ui(ui);
+                                            ui.end_row();
 
-                                        self.create_product_cas_number_widget
-                                            .configuration
-                                            .min_size = egui::vec2(ui.available_width(), 0.0);
-                                        self.create_product_cas_number_widget.ui(ui);
-                                        self.create_product_ce_number_widget
-                                            .configuration
-                                            .min_size = egui::vec2(ui.available_width(), 0.0);
-                                        self.create_product_ce_number_widget.ui(ui);
-                                        ui.end_row();
+                                            // CAS and CE numbers.
+                                            self.create_product_cas_number_widget
+                                                .configuration
+                                                .min_size = egui::vec2(ui.available_width(), 0.0);
+                                            self.create_product_cas_number_widget.ui(ui);
+                                            self.create_product_ce_number_widget
+                                                .configuration
+                                                .min_size = egui::vec2(ui.available_width(), 0.0);
+                                            self.create_product_ce_number_widget.ui(ui);
+                                            ui.end_row();
 
-                                        // Specificity text field
-                                        ui.add(
-                                            egui::TextEdit::singleline(
-                                                &mut self.create_product_specificity,
-                                            )
-                                            .hint_text(t!("create_product_form_specificity")),
-                                        );
-                                        ui.end_row();
-
-                                        // InChI chemical identifier field with validation
-                                        egui::Frame::group(ui.style())
-                                            .stroke(egui::Stroke::NONE)
-                                            .show(ui, |ui| {
-                                                let response = ui.add(
-                                                    egui::TextEdit::singleline(
-                                                        &mut self.create_product_inchi,
-                                                    )
-                                                    .hint_text(t!("create_product_form_inchi")),
-                                                );
-                                                if response.changed() {
-                                                    self.inchi_is_valid = is_valid_optional(
-                                                        &self.create_product_inchi,
-                                                        is_inchi,
-                                                    );
-                                                }
-                                                if !self.inchi_is_valid {
-                                                    invalid_input_label(
-                                                        ui,
-                                                        t!("create_product_form_inchi_invalid")
-                                                            .to_string(),
-                                                    );
-                                                }
+                                            // Specificity.
+                                            filled_frame(ui, !self.create_product_specificity.is_empty(), |ui| {
+                                                ui.add(egui::TextEdit::singleline(&mut self.create_product_specificity).hint_text(t!("create_product_form_specificity")).desired_width(ui.available_width()))
                                             });
+                                            ui.end_row();
 
-                                        // InChIKey chemical identifier field with validation
-                                        egui::Frame::group(ui.style())
-                                            .stroke(egui::Stroke::NONE)
-                                            .show(ui, |ui| {
-                                                let response = ui.add(
-                                                    egui::TextEdit::singleline(
-                                                        &mut self.create_product_inchikey,
-                                                    )
-                                                    .hint_text(t!("create_product_form_inchikey")),
-                                                );
-                                                if response.changed() {
-                                                    self.inchikey_is_valid = is_valid_optional(
-                                                        &self.create_product_inchikey,
-                                                        is_inchikey,
-                                                    );
-                                                }
-                                                if !self.inchikey_is_valid {
-                                                    invalid_input_label(
-                                                        ui,
-                                                        t!("create_product_form_inchikey_invalid")
-                                                            .to_string(),
-                                                    );
-                                                }
+                                            // InChI, with validation.
+                                            ui.vertical(|ui| {
+                                                    let response = filled_frame(ui, !self.create_product_inchi.is_empty(), |ui| {
+                                                        ui.add(egui::TextEdit::singleline(&mut self.create_product_inchi).hint_text(t!("create_product_form_inchi")).desired_width(ui.available_width()))
+                                                    });
+                                                    if response.inner.changed() {
+                                                        self.inchi_error = inchi::validate(&self.create_product_inchi).err();
+                                                    }
+                                                    if let Some(error) = &self.inchi_error {
+                                                        ui.add(Badge::new(error.as_str(), BadgeTone::Danger).preserve_case());
+                                                    }
+                                                });
+
+                                            // InChIKey, with validation.
+                                            ui.vertical(|ui| {
+                                                    let response = filled_frame(ui, !self.create_product_inchikey.is_empty(), |ui| {
+                                                        ui.add(egui::TextEdit::singleline(&mut self.create_product_inchikey).hint_text(t!("create_product_form_inchikey")).desired_width(ui.available_width()))
+                                                    });
+                                                    if response.inner.changed() {
+                                                        self.inchikey_error = inchikey::validate(&self.create_product_inchikey).err();
+                                                    }
+                                                    if let Some(error) = &self.inchikey_error {
+                                                        ui.add(Badge::new(error.as_str(), BadgeTone::Danger).preserve_case());
+                                                    }
+                                                });
+                                            ui.end_row();
+
+                                            // SMILES, with validation.
+                                            ui.vertical(|ui| {
+                                                    let response = filled_frame(ui, !self.create_product_smiles.is_empty(), |ui| {
+                                                        ui.add(egui::TextEdit::singleline(&mut self.create_product_smiles).hint_text(t!("create_product_form_smiles")).desired_width(ui.available_width()))
+                                                    });
+                                                    if response.inner.changed() {
+                                                        self.smiles_error = smiles::validate(&self.create_product_smiles).err();
+                                                    }
+                                                    if let Some(error) = &self.smiles_error {
+                                                        ui.add(Badge::new(error.as_str(), BadgeTone::Danger).preserve_case());
+                                                    }
+                                                });
+                                            ui.end_row();
+
+                                            // Molecular weight and concentration, with their units.
+                                            egui::Frame::group(ui.style())
+                                                .stroke(egui::Stroke::NONE)
+                                                .show(ui, |ui| {
+                                                    ui.label(t!(
+                                                        "create_product_form_molecular_weight"
+                                                    ));
+                                                    filled_frame(ui, self.create_product_molecular_weight.abs() > 0.0, |ui| {
+                                                        ui.add(egui::DragValue::new(&mut self.create_product_molecular_weight).speed(0.1))
+                                                    });
+                                                    self.create_product_unit_molecular_weight_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
+                                                    self.create_product_unit_molecular_weight_widget
+                                                        .ui(ui);
+                                                });
+                                            egui::Frame::group(ui.style())
+                                                .stroke(egui::Stroke::NONE)
+                                                .show(ui, |ui| {
+                                                    ui.label(t!("create_product_form_concentration"));
+                                                    filled_frame(ui, self.create_product_concentration.abs() > 0.0, |ui| {
+                                                        ui.add(egui::DragValue::new(&mut self.create_product_concentration).speed(0.1).range(0.0..=f64::MAX))
+                                                    });
+                                                    self.create_product_unit_concentration_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
+                                                    self.create_product_unit_concentration_widget
+                                                        .ui(ui);
+                                                });
+                                            ui.end_row();
+
+                                            // 3D formula link and molecule picture upload.
+                                            filled_frame(ui, !self.create_product_3d_formula_link.is_empty(), |ui| {
+                                                ui.add(egui::TextEdit::singleline(&mut self.create_product_3d_formula_link).hint_text(t!("create_product_form_3d_formula_link")).desired_width(ui.available_width()))
                                             });
-                                        ui.end_row();
+                                            egui::Frame::group(ui.style())
+                                                .stroke(egui::Stroke::NONE)
+                                                .show(ui, |ui| {
+                                                    ui.label(t!(
+                                                        "create_product_form_molecule_picture"
+                                                    ));
+                                                    if ui.button(t!("open_file")).clicked() {
+                                                        let create_product_molecule_picture_clone =
+                                                            Arc::clone(
+                                                                &self.create_product_molecule_picture,
+                                                            );
 
-                                        // SMILES chemical identifier field with validation
-                                        egui::Frame::group(ui.style())
-                                            .stroke(egui::Stroke::NONE)
-                                            .show(ui, |ui| {
-                                                let response = ui.add(
-                                                    egui::TextEdit::singleline(
-                                                        &mut self.create_product_smiles,
-                                                    )
-                                                    .hint_text(t!("create_product_form_smiles")),
-                                                );
-                                                if response.changed() {
-                                                    self.smiles_is_valid = is_valid_optional(
-                                                        &self.create_product_smiles,
-                                                        is_smiles,
-                                                    );
-                                                }
-                                                if !self.smiles_is_valid {
-                                                    invalid_input_label(
-                                                        ui,
-                                                        t!("create_product_form_smiles_invalid")
-                                                            .to_string(),
-                                                    );
-                                                }
-                                            });
-                                        ui.end_row();
+                                                        // 1. Create the dialog asynchronously
+                                                        let task = async move {
+                                                            let file = rfd::AsyncFileDialog::new()
+                                                                .add_filter("image", &["png"])
+                                                                .add_filter("image", &["jpg"])
+                                                                .add_filter("image", &["jpeg"])
+                                                                .pick_file()
+                                                                .await;
 
-                                        // Molecular weight field with unit selector
-                                        egui::Frame::group(ui.style())
-                                            .stroke(egui::Stroke::NONE)
-                                            .show(ui, |ui| {
-                                                ui.label(t!(
-                                                    "create_product_form_molecular_weight"
-                                                ));
-                                                ui.add(
-                                                    egui::DragValue::new(
-                                                        &mut self.create_product_molecular_weight,
-                                                    )
-                                                    .speed(0.1),
-                                                );
-                                                self.create_product_unit_molecular_weight_widget
-                                                    .ui(ui);
-                                            });
-                                        // Temperature field with unit selector
-                                        egui::Frame::group(ui.style())
-                                            .stroke(egui::Stroke::NONE)
-                                            .show(ui, |ui| {
-                                                ui.label(t!("create_product_form_temperature"));
-                                                ui.add(
-                                                    egui::DragValue::new(
-                                                        &mut self.create_product_temperature,
-                                                    )
-                                                    .speed(0.1),
-                                                );
-                                                self.create_product_unit_temperature_widget.ui(ui);
-                                            });
-                                        ui.end_row();
+                                                            if let Some(file) = file {
+                                                                // Read image bytes
+                                                                let image_bytes = file.read().await;
 
-                                        // 3D formula link field
-                                        ui.add(
-                                            egui::TextEdit::singleline(
-                                                &mut self.create_product_3d_formula_link,
-                                            )
-                                            .hint_text(t!("create_product_form_3d_formula_link")),
-                                        );
-                                        // File upload for molecule picture
-                                        egui::Frame::group(ui.style())
-                                    .stroke(egui::Stroke::NONE)
-                                    .show(ui, |ui| {
-                                        ui.label(t!("create_product_form_molecule_picture"));
-                                        if ui.button(t!("open_file")).clicked() {
-                                            let create_product_molecule_picture_clone =
-                                                Arc::clone(&self.create_product_molecule_picture);
+                                                                match create_product_molecule_picture_clone
+                                                                    .lock()
+                                                                {
+                                                                    Ok(mut data) => {
+                                                                        *data = Some(image_bytes);
+                                                                    }
+                                                                    Err(e) => {
+                                                                        elog!(error, e.to_string());
+                                                                    }
+                                                                }
+                                                            }
+                                                        };
 
-                                            // 1. Create the dialog asynchronously
-                                            let task = async move {
-                                                let file = rfd::AsyncFileDialog::new()
-                                                    .add_filter("image", &["png"])
-                                                    .add_filter("image", &["jpg"])
-                                                    .add_filter("image", &["jpeg"])
-                                                    .pick_file()
-                                                    .await;
-
-                                                if let Some(file) = file {
-                                                    // Read image bytes
-                                                    let image_bytes = file.read().await;
-
-                                                    match create_product_molecule_picture_clone
-                                                        .lock()
-                                                    {
-                                                        Ok(mut data) => {
-                                                            *data = Some(image_bytes);
+                                                        #[cfg(target_arch = "wasm32")]
+                                                        {
+                                                            wasm_bindgen_futures::spawn_local(task);
                                                         }
-                                                        Err(e) => {
-                                                            elog!(error, e.to_string());
+                                                        #[cfg(not(target_arch = "wasm32"))]
+                                                        {
+                                                            std::thread::spawn(move || {
+                                                                pollster::block_on(task);
+                                                            });
                                                         }
                                                     }
-                                                }
-                                            };
+                                                });
+                                            ui.end_row();
 
-                                            #[cfg(target_arch = "wasm32")]
-                                            {
-                                                wasm_bindgen_futures::spawn_local(task);
+                                            // Molecule picture display area (empty label + image preview)
+                                            ui.label("");
+                                            match self.create_product_molecule_picture.lock() {
+                                                Ok(data) => {
+                                                    let maybe_image_bytes = data.clone();
+
+                                                    if let Some(image_bytes) = maybe_image_bytes {
+                                                        // Encode image bytes to Base64
+                                                        let base64_encoded =
+                                                            general_purpose::STANDARD
+                                                                .encode(&image_bytes);
+
+                                                        // Format image data URL
+                                                        let image_data_url = format!(
+                                                            "data:image/png;base64,{base64_encoded}"
+                                                        );
+
+                                                        // Set the base64 picture URL
+                                                        self.create_product_molecule_base64_picture =
+                                                            Some(image_data_url);
+
+                                                        // Display the image from image_bytes
+                                                        // Use a unique URI string so egui can cache the image texture internally
+                                                        ui.add(
+                                                            egui::Image::from_bytes(
+                                                                "bytes://product_image.png",
+                                                                image_bytes,
+                                                            )
+                                                            .fit_to_exact_size(egui::vec2(
+                                                                150.0, 150.0,
+                                                            )),
+                                                        );
+                                                    }
+                                                }
+                                                Err(e) => {
+                                                    elog!(error, e.to_string());
+                                                }
                                             }
-                                            #[cfg(not(target_arch = "wasm32"))]
+                                            ui.end_row();
+                                        }
+
+                                        if is_biological {
+                                            // Temperature, with its unit.
+                                            egui::Frame::group(ui.style())
+                                                .stroke(egui::Stroke::NONE)
+                                                .show(ui, |ui| {
+                                                    ui.label(t!("create_product_form_temperature"));
+                                                    filled_frame(ui, self.create_product_temperature.abs() > 0.0, |ui| {
+                                                        ui.add(egui::DragValue::new(&mut self.create_product_temperature).speed(0.1))
+                                                    });
+                                                    self.create_product_unit_temperature_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
+                                                    self.create_product_unit_temperature_widget
+                                                        .ui(ui);
+                                                });
+                                            ui.end_row();
+
+                                            // Producer, then one of its references.
+                                            self.create_product_producer_widget
+                                                .configuration
+                                                .min_size = egui::vec2(ui.available_width(), 0.0);
+                                            self.create_product_producer_widget.ui(ui);
+                                            let producer_id = self
+                                                .create_product_producer_widget
+                                                .selected
+                                                .first()
+                                                .and_then(|producer| producer.id);
+                                            if producer_id
+                                                != self.create_product_producer_ref_producer_id
                                             {
-                                                std::thread::spawn(move || {
-                                                    pollster::block_on(task);
+                                                // The producer changed: list its references only.
+                                                self.create_product_producer_ref_producer_id =
+                                                    producer_id;
+                                                let widget =
+                                                    &mut self.create_product_producer_ref_widget;
+                                                widget.clear_selected_items();
+                                                if let Ok(mut suggestions) =
+                                                    widget.suggestions.lock()
+                                                {
+                                                    *suggestions = None;
+                                                }
+                                                widget.configuration.disabled =
+                                                    producer_id.is_none();
+                                                widget.validate_new_item = producer_id.map(|producer_id| {
+                                                    Arc::new(move |s: &str| {
+                                                        validators::producerref::validate(producer_id, s)
+                                                    }) as ValidateNewItemFn
+                                                });
+                                                widget.load_suggestions = Arc::new(
+                                                    move |shared_suggestions, limit, offset, query| {
+                                                        crate::api::producerref::load_suggestions(
+                                                            producer_id,
+                                                            shared_suggestions,
+                                                            limit,
+                                                            offset,
+                                                            query,
+                                                        );
+                                                    },
+                                                );
+                                            }
+                                            self.create_product_producer_ref_widget
+                                                .configuration
+                                                .min_size = egui::vec2(ui.available_width(), 0.0);
+                                            self.create_product_producer_ref_widget.ui(ui);
+                                            ui.end_row();
+
+                                            // Supplier, then some of its references.
+                                            self.create_product_supplier_widget
+                                                .configuration
+                                                .min_size = egui::vec2(ui.available_width(), 0.0);
+                                            self.create_product_supplier_widget.ui(ui);
+                                            let supplier_id = self
+                                                .create_product_supplier_widget
+                                                .selected
+                                                .first()
+                                                .and_then(|supplier| supplier.id);
+                                            if supplier_id
+                                                != self.create_product_supplier_refs_supplier_id
+                                            {
+                                                // The supplier changed: list its references only.
+                                                self.create_product_supplier_refs_supplier_id =
+                                                    supplier_id;
+                                                let widget =
+                                                    &mut self.create_product_supplier_refs_widget;
+                                                widget.clear_selected_items();
+                                                if let Ok(mut suggestions) =
+                                                    widget.suggestions.lock()
+                                                {
+                                                    *suggestions = None;
+                                                }
+                                                widget.configuration.disabled =
+                                                    supplier_id.is_none();
+                                                widget.validate_new_item = supplier_id.map(|supplier_id| {
+                                                    Arc::new(move |s: &str| {
+                                                        validators::supplierref::validate(supplier_id, s)
+                                                    }) as ValidateNewItemFn
+                                                });
+                                                widget.load_suggestions = Arc::new(
+                                                    move |shared_suggestions, limit, offset, query| {
+                                                        crate::api::supplierref::load_suggestions(
+                                                            supplier_id,
+                                                            shared_suggestions,
+                                                            limit,
+                                                            offset,
+                                                            query,
+                                                        );
+                                                    },
+                                                );
+                                            }
+                                            self.create_product_supplier_refs_widget
+                                                .configuration
+                                                .min_size = egui::vec2(ui.available_width(), 0.0);
+                                            self.create_product_supplier_refs_widget.ui(ui);
+                                            ui.end_row();
+                                        }
+
+                                        if is_consumable {
+                                            // Numbers per carton and per bag.
+                                            egui::Frame::group(ui.style())
+                                                .stroke(egui::Stroke::NONE)
+                                                .show(ui, |ui| {
+                                                    ui.label(t!(
+                                                        "create_product_form_number_per_carton"
+                                                    ));
+                                                    filled_frame(ui, self.create_product_number_per_carton != 0, |ui| {
+                                                        ui.add(egui::DragValue::new(&mut self.create_product_number_per_carton).range(0..=i64::MAX))
+                                                    });
+                                                });
+                                            egui::Frame::group(ui.style())
+                                                .stroke(egui::Stroke::NONE)
+                                                .show(ui, |ui| {
+                                                    ui.label(t!(
+                                                        "create_product_form_number_per_bag"
+                                                    ));
+                                                    filled_frame(ui, self.create_product_number_per_bag != 0, |ui| {
+                                                        ui.add(egui::DragValue::new(&mut self.create_product_number_per_bag).range(0..=i64::MAX))
+                                                    });
+                                                });
+                                            ui.end_row();
+                                        }
+
+                                        // MSDS link (all) and producer sheet (chemical, biological).
+                                        filled_frame(ui, !self.create_product_msds_link.is_empty(), |ui| {
+                                            ui.add(egui::TextEdit::singleline(&mut self.create_product_msds_link).hint_text(t!("create_product_form_msds_link")).desired_width(ui.available_width()))
+                                        });
+                                        if is_chemical_or_biological {
+                                            filled_frame(ui, !self.create_product_producer_sheet.is_empty(), |ui| {
+                                                ui.add(egui::TextEdit::singleline(&mut self.create_product_producer_sheet).hint_text(t!("create_product_form_producer_sheet")).desired_width(ui.available_width()))
+                                            });
+                                        }
+                                        ui.end_row();
+
+                                        if is_chemical_or_biological {
+                                            // Physical state and classes of compound.
+                                            self.create_product_physical_state_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
+                                            self.create_product_physical_state_widget.ui(ui);
+                                            self.create_product_class_of_compound_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
+                                            self.create_product_class_of_compound_widget.ui(ui);
+                                            ui.end_row();
+
+                                            // Signal word and symbols.
+                                            self.create_product_signal_word_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
+                                            self.create_product_signal_word_widget.ui(ui);
+                                            self.create_product_symbol_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
+                                            self.create_product_symbol_widget.ui(ui);
+                                            ui.end_row();
+
+                                            // Hazard and precautionary statements.
+                                            self.create_product_hazard_statement_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
+                                            self.create_product_hazard_statement_widget.ui(ui);
+                                            self.create_product_precautionary_statement_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
+                                            self.create_product_precautionary_statement_widget
+                                                .ui(ui);
+                                            ui.end_row();
+
+                                            // Restricted (chemical, biological) and radioactive (chemical).
+                                            filled_frame(ui, self.create_product_restricted, |ui| {
+                                                ui.add(Checkbox::new(&mut self.create_product_restricted, t!("create_product_form_restricted")))
+                                            });
+                                            if is_chemical {
+                                                filled_frame(ui, self.create_product_radioactive, |ui| {
+                                                    ui.add(Checkbox::new(&mut self.create_product_radioactive, t!("create_product_form_radioactive")))
                                                 });
                                             }
+                                            ui.end_row();
                                         }
-                                    });
-                                        ui.end_row();
 
-                                        // Molecule picture display area (empty label + image preview)
-                                        ui.label("");
-                                        match self.create_product_molecule_picture.lock() {
-                                            Ok(data) => {
-                                                let maybe_image_bytes = data.clone();
-
-                                                if let Some(image_bytes) = maybe_image_bytes {
-                                                    // Encode image bytes to Base64
-                                                    let base64_encoded = general_purpose::STANDARD
-                                                        .encode(&image_bytes);
-
-                                                    // Format image data URL
-                                                    let image_data_url = format!(
-                                                        "data:image/png;base64,{base64_encoded}"
-                                                    );
-
-                                                    // Set the base64 picture URL
-                                                    self.create_product_molecule_base64_picture =
-                                                        Some(image_data_url);
-
-                                                    // Display the image from image_bytes
-                                                    // Use a unique URI string so egui can cache the image texture internally
-                                                    ui.add(
-                                                egui::Image::from_bytes(
-                                                    "bytes://product_image.png",
-                                                    image_bytes,
-                                                )
-                                                .fit_to_exact_size(egui::vec2(150.0, 150.0)),
-                                            );
-                                                }
-                                            }
-                                            Err(e) => {
-                                                elog!(error, e.to_string());
-                                            }
-                                        }
-                                        ui.end_row();
-
-                                        // MSDS link field
-                                        ui.add(
-                                            egui::TextEdit::singleline(
-                                                &mut self.create_product_msds_link,
-                                            )
-                                            .hint_text(t!("create_product_form_msds_link")),
-                                        );
-
-                                        // Producer sheet field
-                                        ui.add(
-                                            egui::TextEdit::singleline(
-                                                &mut self.create_product_producer_sheet,
-                                            )
-                                            .hint_text(t!("create_product_form_producer_sheet")),
-                                        );
-                                        ui.end_row();
-
-                                        // Physical state widget
-                                        self.create_product_physical_state_widget.ui(ui);
-
-                                        // Class of compound widget
-                                        self.create_product_class_of_compound_widget.ui(ui);
-                                        ui.end_row();
-
-                                        // Signal word widget
-                                        self.create_product_signal_word_widget.ui(ui);
-
-                                        // Symbol widget
-                                        self.create_product_symbol_widget.ui(ui);
-                                        ui.end_row();
-
-                                        // Hazard statement widget
-                                        self.create_product_hazard_statement_widget.ui(ui);
-
-                                        // Precautionary statement widget
-                                        self.create_product_precautionary_statement_widget.ui(ui);
-                                        ui.end_row();
-
-                                        // Disposal comment widget
-                                        ui.add(
-                                            egui::TextEdit::multiline(
-                                                &mut self.create_product_disposal_comment,
-                                            )
-                                            .hint_text(t!("create_product_form_disposal_comment")),
-                                        );
-
-                                        // Remark widget
-                                        ui.add(
-                                            egui::TextEdit::multiline(
-                                                &mut self.create_product_remark,
-                                            )
-                                            .hint_text(t!("create_product_form_remark")),
-                                        );
+                                        // Disposal comment and remark (all).
+                                        filled_frame(ui, !self.create_product_disposal_comment.is_empty(), |ui| {
+                                            ui.add(egui::TextEdit::multiline(&mut self.create_product_disposal_comment).hint_text(t!("create_product_form_disposal_comment")).desired_width(ui.available_width()))
+                                        });
+                                        filled_frame(ui, !self.create_product_remark.is_empty(), |ui| {
+                                            ui.add(egui::TextEdit::multiline(&mut self.create_product_remark).hint_text(t!("create_product_form_remark")).desired_width(ui.available_width()))
+                                        });
                                         ui.end_row();
                                     });
 
@@ -796,20 +997,10 @@ impl CreateProductForm {
                                 ui.with_layout(
                                     egui::Layout::right_to_left(egui::Align::TOP),
                                     |ui| {
-                                        button_with_icon_and_text(
-                                            ui,
-                                            t!("create_product_form_action_cancel").to_string(),
-                                            icons::MAGIC_WAND.fill().text(),
-                                            &Size::Medium,
-                                        )
+                                        ui.add(Button::icon_text(first_char(&icons::MAGIC_WAND), t!("create_product_form_action_cancel").to_string()).size(ButtonSize::Medium))
                                         .clicked();
 
-                                        if button_with_icon_and_text(
-                                            ui,
-                                            t!("create_product_form_action_create").to_string(),
-                                            icons::ERASER.fill().text(),
-                                            &Size::Medium,
-                                        )
+                                        if ui.add(Button::icon_text(first_char(&icons::ERASER), t!("create_product_form_action_create").to_string()).size(ButtonSize::Medium))
                                         .clicked()
                                         {}
                                     },
@@ -824,9 +1015,25 @@ impl CreateProductForm {
     }
 }
 
-/// An optional identifier field is valid when empty or when `is_valid` accepts
-/// it, ignoring surrounding whitespace (the backend trims it too).
-fn is_valid_optional(value: &str, is_valid: fn(&str) -> bool) -> bool {
-    let value = value.trim();
-    value.is_empty() || is_valid(value)
+/// Shows `add_contents` with the border of the select2 widgets with a
+/// selection when the field is `filled` in, and without a border otherwise.
+fn filled_frame<R>(
+    ui: &mut egui::Ui,
+    filled: bool,
+    add_contents: impl FnOnce(&mut egui::Ui) -> R,
+) -> egui::InnerResponse<R> {
+    let frame = if filled {
+        egui::Frame::new()
+            .stroke(
+                SELECT2_BORDER_WHEN_SELECTED_STROKE
+                    .get()
+                    .copied()
+                    .unwrap_or(Stroke::NONE),
+            )
+            .inner_margin(SELECT2_BORDER_WHEN_SELECTED_MARGIN)
+            .corner_radius(SELECT2_BORDER_WHEN_SELECTED_CORNER_RADIUS)
+    } else {
+        egui::Frame::new()
+    };
+    frame.show(ui, add_contents)
 }

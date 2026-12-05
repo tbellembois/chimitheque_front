@@ -1,14 +1,12 @@
 use crate::{
     types::GenericOrder,
-    ui::{
-        app::App,
-        state::Action,
-        widgets::{buttonwithiconandtext::button_with_icon_and_text, size::Size},
-    },
+    ui::{app::App, state::Action},
+    utils::first_char,
 };
 use egui::RichText;
 use egui_extras::{Column, TableBuilder};
 use egui_phosphor_icons::icons;
+use elegance::{Button, ButtonSize};
 use rust_i18n::t;
 
 pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -26,13 +24,15 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                 None,
                 &ehttp::Method::POST,
                 &app.permissions.clone(),
-            ) && button_with_icon_and_text(
-                ui,
-                t!("entity_create").to_string(),
-                icons::MAGIC_WAND.fill().text(),
-                &Size::Medium,
-            )
-            .clicked()
+            ) && ui
+                .add(
+                    Button::icon_text(
+                        first_char(&icons::MAGIC_WAND),
+                        t!("entity_create").to_string(),
+                    )
+                    .size(ButtonSize::Medium),
+                )
+                .clicked()
             {}
         },
     );
@@ -52,13 +52,15 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                     egui::TextEdit::singleline(&mut app.entity_state.search_entity)
                         .hint_text(t!("entity_search_hint")),
                 );
-                if button_with_icon_and_text(
-                    ui,
-                    t!("search_form_action_reset_filter").to_string(),
-                    icons::ERASER.fill().text(),
-                    &Size::Small,
-                )
-                .clicked()
+                if ui
+                    .add(
+                        Button::icon_text(
+                            first_char(&icons::ERASER),
+                            t!("search_form_action_reset_filter").to_string(),
+                        )
+                        .size(ButtonSize::Small),
+                    )
+                    .clicked()
                 {
                     app.entity_state.search_entity = String::new();
                     app.state.action.push_back(Action::GetEntities);

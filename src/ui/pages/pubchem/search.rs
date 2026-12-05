@@ -1,14 +1,10 @@
 use crate::elog;
 use crate::ui::app::App;
 use crate::ui::state::Action;
-use crate::ui::widgets::size::Size;
-use crate::ui::widgets::{
-    buttonwithiconandtext::button_with_icon_and_text,
-    clickablelabelwithiconandtext::clickable_label_with_icon_and_text,
-};
-use crate::utils::base64_to_egui_texture;
-use egui::{RichText, TextBuffer};
+use crate::utils::{base64_to_egui_texture, first_char};
+use egui::RichText;
 use egui_phosphor_icons::icons;
+use elegance::{Button, ButtonSize};
 use rust_i18n::t;
 
 const PRODUCT_LABEL_INNER_MARGIN: egui::Margin = egui::Margin::symmetric(20, 10);
@@ -40,13 +36,15 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
 
             ui.add_space(20.0);
 
-            if button_with_icon_and_text(
-                ui,
-                t!("pubchem_action_search").to_string(),
-                icons::MAGNIFYING_GLASS.regular().text(),
-                &Size::Small,
-            )
-            .clicked()
+            if ui
+                .add(
+                    Button::icon_text(
+                        first_char(&icons::MAGNIFYING_GLASS),
+                        t!("pubchem_action_search").to_string(),
+                    )
+                    .size(ButtonSize::Small),
+                )
+                .clicked()
             {
                 app.pubchem_state.pubchem_results_expanded = true;
                 app.state.action.push_back(Action::GetPubchemAutocomplete);
@@ -72,13 +70,16 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
             }
         } else if let Ok(may_be_pubchem_autocomplete) = app.get_pubchem_autocomplete()
             && may_be_pubchem_autocomplete.is_some()
-            && clickable_label_with_icon_and_text(
-                ui,
-                t!("search_pubchem_results_expand").as_str(),
-                icons::MAGNIFYING_GLASS.regular().text(),
-                &Size::Small,
-            )
-            .clicked()
+            && ui
+                .add(
+                    Button::icon_text(
+                        first_char(&icons::MAGNIFYING_GLASS),
+                        t!("search_pubchem_results_expand").to_string(),
+                    )
+                    .outline()
+                    .size(ButtonSize::Small),
+                )
+                .clicked()
         {
             app.pubchem_state.pubchem_results_expanded = true;
         }

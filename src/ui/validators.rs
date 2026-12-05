@@ -1,3 +1,12 @@
 pub(crate) mod casnumber;
+pub(crate) mod cenumber;
+pub(crate) mod classofcompound;
+pub(crate) mod empiricalformula;
 pub(crate) mod inchi;
+pub(crate) mod inchikey;
+pub(crate) mod linearformula;
 pub(crate) mod name;
+pub(crate) mod producerref;
+pub(crate) mod smiles;
+pub(crate) mod supplierref;
+pub(crate) mod tag;

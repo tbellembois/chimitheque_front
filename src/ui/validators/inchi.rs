@@ -1,18 +1,40 @@
-use chimitheque_utils::{
-    inchi::is_inchi,
-    string::{Transform, clean_required_text},
-};
+use chimitheque_types::productinchi;
+use rust_i18n::t;
 
-// Not used by the forms yet.
-#[allow(dead_code)]
+/// Validates the optional `InChI` field with the rules of `chimitheque_types`:
+/// it is valid when empty, or when it is an `InChI` after cleaning.
+///
+/// Returns the cleaned value, empty when the field is, or the localized error.
 pub fn validate(s: &str) -> Result<String, String> {
-    // An empty input is rejected by is_inchi.
-    let cleaned = clean_required_text(s, Transform::None).unwrap_or_default();
-    let is_inchi = is_inchi(cleaned.as_str());
+    let mut value = Some(s.to_string());
+    productinchi::sanitize_and_validate(&mut value)
+        .map(|()| value.unwrap_or_default())
+        .map_err(|_| t!("create_product_form_inchi_invalid").to_string())
+}
 
-    if is_inchi {
-        Ok(cleaned)
-    } else {
-        Err(format!("Invalid inchi: {s}"))
+#[cfg(test)]
+mod tests {
+    use super::validate;
+
+    #[test]
+    fn test_validate_accepts_empty() {
+        for s in ["", "   "] {
+            assert_eq!(validate(s), Ok(String::new()), "{s:?}");
+        }
+    }
+
+    #[test]
+    fn test_validate_accepts_valid() {
+        assert_eq!(
+            validate(" InChI=1S/H2O/h1H2 "),
+            Ok("InChI=1S/H2O/h1H2".to_string())
+        );
+    }
+
+    #[test]
+    fn test_validate_rejects_invalid() {
+        for s in ["C2H6O", "inchi=1S/H2O/h1H2", "InChI="] {
+            assert!(validate(s).is_err(), "{s:?}");
+        }
     }
 }

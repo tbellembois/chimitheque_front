@@ -114,7 +114,15 @@ impl SearchForm {
                 None,
             ),
             search_producer_ref_widget: EguiSelect2::new(
-                Arc::new(crate::api::producerref::load_suggestions),
+                Arc::new(|shared_suggestions, limit, offset, query| {
+                    crate::api::producerref::load_suggestions(
+                        None,
+                        shared_suggestions,
+                        limit,
+                        offset,
+                        query,
+                    );
+                }),
                 t!("select2_hint_producer_ref").as_str(),
                 Some(translations.clone()),
                 None,

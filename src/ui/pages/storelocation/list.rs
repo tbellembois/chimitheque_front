@@ -1,15 +1,12 @@
 use crate::{
     types::{GenericOrder, StoreLocationsOrderBy},
-    ui::{
-        app::App,
-        state::Action,
-        widgets::{buttonwithiconandtext::button_with_icon_and_text, size::Size},
-    },
-    utils::html_color_to_egui,
+    ui::{app::App, state::Action},
+    utils::{first_char, html_color_to_egui},
 };
 use egui::RichText;
 use egui_extras::{Column, TableBuilder};
 use egui_phosphor_icons::icons;
+use elegance::{Button, ButtonSize};
 use rust_i18n::t;
 
 pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -27,13 +24,15 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                 None,
                 &ehttp::Method::POST,
                 &app.permissions.clone(),
-            ) && button_with_icon_and_text(
-                ui,
-                t!("storelocation_create").to_string(),
-                icons::MAGIC_WAND.regular().text(),
-                &Size::Medium,
-            )
-            .clicked()
+            ) && ui
+                .add(
+                    Button::icon_text(
+                        first_char(&icons::MAGIC_WAND),
+                        t!("storelocation_create").to_string(),
+                    )
+                    .size(ButtonSize::Medium),
+                )
+                .clicked()
             {}
         },
     );
@@ -57,13 +56,15 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                     egui::TextEdit::singleline(&mut app.store_location_state.search_store_location)
                         .hint_text(t!("storelocation_search_hint")),
                 );
-                if button_with_icon_and_text(
-                    ui,
-                    t!("search_form_action_reset_filter").to_string(),
-                    icons::ERASER.regular().text(),
-                    &Size::Small,
-                )
-                .clicked()
+                if ui
+                    .add(
+                        Button::icon_text(
+                            first_char(&icons::ERASER),
+                            t!("search_form_action_reset_filter").to_string(),
+                        )
+                        .size(ButtonSize::Small),
+                    )
+                    .clicked()
                 {
                     app.store_location_state.search_store_location = String::new();
                     app.state.action.push_back(Action::GetStorelocations);

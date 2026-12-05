@@ -16,7 +16,9 @@ fn build_request(request_filter: &RequestFilter) -> ehttp::Request {
     ]))
 }
 
+/// Loads the references matching `query`, only those of the given producer when set.
 pub fn load_suggestions(
+    producer: Option<u64>,
     shared_suggestions: &SharedSelect2Items,
     limit: usize,
     offset: usize,
@@ -26,6 +28,7 @@ pub fn load_suggestions(
         search: Some(query.to_string()),
         limit: Some(limit),
         offset: Some(offset),
+        producer,
         ..Default::default()
     });
 

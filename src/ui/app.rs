@@ -778,6 +778,21 @@ impl eframe::App for App {
         self.create_product_form
             .create_product_precautionary_statement_widget
             .check_loading();
+        self.create_product_form
+            .create_product_unit_concentration_widget
+            .check_loading();
+        self.create_product_form
+            .create_product_producer_widget
+            .check_loading();
+        self.create_product_form
+            .create_product_producer_ref_widget
+            .check_loading();
+        self.create_product_form
+            .create_product_supplier_widget
+            .check_loading();
+        self.create_product_form
+            .create_product_supplier_refs_widget
+            .check_loading();
 
         // Check export storages ready to download.
         if let Ok(Some(export_storages)) = self.get_export_storages() {
