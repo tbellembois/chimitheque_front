@@ -570,7 +570,7 @@ fn list_field(ui: &mut egui::Ui, name: &str, items: impl IntoIterator<Item = Str
     if items.peek().is_some() {
         ui.label(RichText::new(name).italics());
         for item in items {
-            ui.label(item);
+            ui.label(format!("  - {item}"));
         }
     }
 }
