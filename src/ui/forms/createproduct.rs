@@ -121,6 +121,18 @@ impl CreateProductForm {
         self.create_product_supplier_refs_widget.selected_layout = layout;
     }
 
+    /// Clears all the fields of the form, keeping the selected product type.
+    ///
+    /// The form is replaced by a new one, which also clears the state of its
+    /// select2 widgets, e.g. the producer and supplier references that depend
+    /// on the selected producer and supplier.
+    pub fn reset_form(&mut self) {
+        let product_type = std::mem::take(&mut self.create_product_type);
+        *self = Self::new();
+        self.apply_layout();
+        self.create_product_type = product_type;
+    }
+
     pub fn new() -> Self {
         let translations = egui_select2::select2::Translations {
             loading: t!("select2_loading").to_string(),
@@ -523,6 +535,8 @@ impl CreateProductForm {
                             .id_salt("product_create")
                             .show(ui, |ui| {
                                 // Radio buttons for selecting the product type (Chemical/Biological/Consumable)
+                                // Changing the product type clears the form.
+                                let mut product_type_changed = false;
                                 egui::Grid::new("create_product_form_product_type_grid")
                                     .min_col_width(
                                         (create_product_form_desired_width
@@ -538,36 +552,45 @@ impl CreateProductForm {
                                     ])
                                     .striped(false)
                                     .show(ui, |ui| {
-                                        ui.radio_value(
-                                            &mut self.create_product_type,
-                                            ProductType::Chemical,
-                                            format!(
-                                                "{} {}",
-                                                icons::ATOM.fill().text(),
-                                                t!("create_product_form_product_type_chemical")
-                                            ),
-                                        );
-                                        ui.radio_value(
-                                            &mut self.create_product_type,
-                                            ProductType::Biological,
-                                            format!(
-                                                "{} {}",
-                                                icons::DNA.fill().text(),
-                                                t!("create_product_form_product_type_biological")
-                                            ),
-                                        );
-                                        ui.radio_value(
-                                            &mut self.create_product_type,
-                                            ProductType::Consumable,
-                                            format!(
-                                                "{} {}",
-                                                icons::PACKAGE.fill().text(),
-                                                t!("create_product_form_product_type_consumable")
-                                            ),
-                                        );
+                                        product_type_changed |= ui
+                                            .radio_value(
+                                                &mut self.create_product_type,
+                                                ProductType::Chemical,
+                                                format!(
+                                                    "{} {}",
+                                                    icons::ATOM.fill().text(),
+                                                    t!("create_product_form_product_type_chemical")
+                                                ),
+                                            )
+                                            .changed();
+                                        product_type_changed |= ui
+                                            .radio_value(
+                                                &mut self.create_product_type,
+                                                ProductType::Biological,
+                                                format!(
+                                                    "{} {}",
+                                                    icons::DNA.fill().text(),
+                                                    t!("create_product_form_product_type_biological")
+                                                ),
+                                            )
+                                            .changed();
+                                        product_type_changed |= ui
+                                            .radio_value(
+                                                &mut self.create_product_type,
+                                                ProductType::Consumable,
+                                                format!(
+                                                    "{} {}",
+                                                    icons::PACKAGE.fill().text(),
+                                                    t!("create_product_form_product_type_consumable")
+                                                ),
+                                            )
+                                            .changed();
 
                                         ui.end_row();
                                     });
+                                if product_type_changed {
+                                    self.reset_form();
+                                }
 
                                 ui.add_space(create_product_form_widget_vertical_spacing);
 
@@ -1076,4 +1099,46 @@ fn filled_frame<R>(
 /// select2 widgets of the form.
 fn error_badge(ui: &mut egui::Ui, error: &str) -> egui::Response {
     ui.add(Badge::new(error, BadgeTone::Danger).preserve_case())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::CreateProductForm;
+    use crate::types::ProductType;
+    use egui_select2::select2::SelectItem;
+
+    #[test]
+    fn test_reset_form() {
+        let mut form = CreateProductForm::new();
+        form.create_product_type = ProductType::Biological;
+        form.create_product_specificity = "pure".to_string();
+        form.create_product_temperature = -20.0;
+        form.create_product_restricted = true;
+        form.inchi_error = Some("invalid inchi".to_string());
+        form.create_product_producer_widget.selected = vec![SelectItem {
+            id: Some(1),
+            label: "Acros Organics".to_string(),
+        }];
+        form.create_product_producer_ref_producer_id = Some(1);
+        form.create_product_producer_ref_widget
+            .configuration
+            .disabled = false;
+
+        form.reset_form();
+
+        // The product type is kept, the fields are cleared.
+        assert!(form.create_product_type == ProductType::Biological);
+        assert_eq!(form.create_product_specificity, "");
+        assert!(form.create_product_temperature.abs() < f64::EPSILON);
+        assert!(!form.create_product_restricted);
+        assert_eq!(form.inchi_error, None);
+        assert_eq!(form.create_product_producer_widget.selected, Vec::new());
+        // The producer reference waits for a producer again.
+        assert_eq!(form.create_product_producer_ref_producer_id, None);
+        assert!(
+            form.create_product_producer_ref_widget
+                .configuration
+                .disabled
+        );
+    }
 }
