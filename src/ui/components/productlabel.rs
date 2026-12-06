@@ -106,7 +106,10 @@ pub fn render_product_label(
             if product_card_shown {
                 ui.separator();
 
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                // Top aligned: centered, the row would take the height of the
+                // grid row, set by the label next to this one, and show the
+                // buttons in the middle of it.
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
                     if app.has_permission(
                         &chimitheque_types::permission::ProtectedItem::Storages,
                         None,
