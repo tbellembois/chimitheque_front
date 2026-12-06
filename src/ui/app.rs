@@ -3,7 +3,7 @@ use crate::api::connecteduser::get_connected_user;
 use crate::api::entity::get_entities;
 use crate::api::people::get_people;
 use crate::api::permission::get_permissions;
-use crate::api::product::get_products;
+use crate::api::product::{create_product, get_products};
 use crate::api::pubchemproduct::get_pubchem_product;
 use crate::api::pubchemsearch::get_pubchem_autocomplete;
 use crate::api::storage::{export_storages, get_storages};
@@ -682,6 +682,9 @@ impl eframe::App for App {
                     get_permissions(&Arc::clone(&self.permissions));
                 }
                 Action::ExportProducts => todo!(),
+                Action::CreateProduct(product) => {
+                    create_product(&product, self.sender());
+                }
                 Action::ExportStorages => {
                     let request_filter = self.build_storages_filter();
 

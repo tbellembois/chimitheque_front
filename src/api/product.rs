@@ -16,6 +16,62 @@ fn build_request(request_filter: &RequestFilter) -> ehttp::Request {
     ]))
 }
 
+/// Sends `product` to the backend to create it, and logs the id of the
+/// created product.
+pub fn create_product(product: &Product, channel_sender: Sender<i32>) {
+    let product_name = product.name.name_label.clone();
+
+    let body = match serde_json::to_vec(product) {
+        Ok(body) => body,
+        Err(e) => {
+            elog!(error, format!("{e}"));
+            return;
+        }
+    };
+
+    let request = ehttp::Request::post(
+        format!("{}/back/products", crate::config::BASE_URL.as_str()),
+        body,
+    )
+    .with_headers(ehttp::Headers::new(&[
+        (
+            "Authorization",
+            format!("Bearer {}", get_token().unwrap_or_default()).as_str(),
+        ),
+        ("Content-Type", "application/json; charset=UTF-8;"),
+    ]));
+
+    let _ = channel_sender.send(&1_i32);
+
+    elog!(info, format!("creating product {product_name}"));
+
+    ehttp::fetch(request, move |mayerr_response| {
+        match mayerr_response {
+            Ok(response) => match crate::api::parse_json_response::<u64>(&response) {
+                Ok(product_id) => {
+                    elog!(
+                        info,
+                        format!("product {product_name} created (id: {product_id})")
+                    );
+                }
+                Err(e) => {
+                    elog!(error, format!("{e}"));
+                }
+            },
+            Err(e) => {
+                elog!(error, e.clone());
+            }
+        }
+
+        let _ = channel_sender.send(&(-1_i32));
+
+        elog!(
+            info,
+            format!("creating product {product_name} \u{E06C} done")
+        );
+    });
+}
+
 pub fn get_products(
     request_filter: &RequestFilter,
     shared_maybe_products_and_count: SharedProductAndCountList,

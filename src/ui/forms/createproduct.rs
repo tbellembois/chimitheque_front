@@ -1,8 +1,16 @@
 //! Create product form.
 use base64::{Engine, engine::general_purpose};
+use chimitheque_types::{
+    casnumber::CasNumber, category::Category, cenumber::CeNumber, classofcompound::ClassOfCompound,
+    empiricalformula::EmpiricalFormula, hazardstatement::HazardStatement,
+    linearformula::LinearFormula, name::Name, physicalstate::PhysicalState,
+    precautionarystatement::PrecautionaryStatement, producer::Producer, producerref::ProducerRef,
+    product::Product, signalword::SignalWord, supplier::Supplier, supplierref::SupplierRef,
+    symbol::Symbol, tag::Tag, unit::Unit,
+};
 use egui::{Color32, Response, Stroke, TextBuffer};
 use egui_phosphor_icons::icons;
-use egui_select2::select2::{Configuration, EguiSelect2, ValidateNewItemFn};
+use egui_select2::select2::{Configuration, EguiSelect2, SelectItem, ValidateNewItemFn};
 use elegance::{Badge, BadgeTone, Button, ButtonSize, Card, Checkbox};
 use rust_i18n::t;
 use std::sync::{Arc, Mutex};
@@ -17,7 +25,7 @@ use crate::{
     elog,
     types::ProductType,
     ui::{
-        state::ApplicationState,
+        state::{Action, ApplicationState},
         validators::{self, inchi, inchikey, smiles},
     },
     utils::first_char,
@@ -131,6 +139,207 @@ impl CreateProductForm {
         *self = Self::new();
         self.apply_layout();
         self.create_product_type = product_type;
+    }
+
+    /// Builds the product to create from the fields of the form.
+    ///
+    /// An empty text, a number equal to 0 and an empty select become `None`.
+    /// The product is not validated: the backend does it with
+    /// `Product::sanitize_and_validate`.
+    #[must_use]
+    pub fn to_product(&self) -> Product {
+        let text = |value: &str| (!value.is_empty()).then(|| value.to_string());
+        let number = |value: f64| (value.abs() > 0.0).then_some(value);
+        let count = |value: i64| (value != 0).then_some(value);
+        let unit = |widget: &EguiSelect2| {
+            widget.selected.first().map(|item| Unit {
+                unit_id: item.id,
+                unit_label: item.label.clone(),
+                ..Default::default()
+            })
+        };
+        let producer = self
+            .create_product_producer_widget
+            .selected
+            .first()
+            .map(|item| Producer {
+                producer_id: item.id,
+                producer_label: item.label.clone(),
+                ..Default::default()
+            })
+            .unwrap_or_default();
+        let supplier = self
+            .create_product_supplier_widget
+            .selected
+            .first()
+            .map(|item| Supplier {
+                supplier_id: item.id,
+                supplier_label: item.label.clone(),
+                ..Default::default()
+            })
+            .unwrap_or_default();
+
+        Product {
+            product_type: match self.create_product_type {
+                // The form starts on chemical products and has no "all" type.
+                ProductType::Chemical | ProductType::All => {
+                    chimitheque_types::producttype::ProductType::Chem
+                }
+                ProductType::Biological => chimitheque_types::producttype::ProductType::Bio,
+                ProductType::Consumable => chimitheque_types::producttype::ProductType::Cons,
+            },
+            product_inchi: text(&self.create_product_inchi),
+            product_inchikey: text(&self.create_product_inchikey),
+            product_canonical_smiles: text(&self.create_product_smiles),
+            product_specificity: text(&self.create_product_specificity),
+            product_msds: text(&self.create_product_msds_link),
+            product_restricted: self.create_product_restricted,
+            product_radioactive: self.create_product_radioactive,
+            product_twod_formula: self.create_product_molecule_base64_picture.clone(),
+            product_threed_formula: text(&self.create_product_3d_formula_link),
+            product_disposal_comment: text(&self.create_product_disposal_comment),
+            product_remark: text(&self.create_product_remark),
+            product_molecular_weight: number(self.create_product_molecular_weight),
+            product_temperature: number(self.create_product_temperature),
+            product_concentration: number(self.create_product_concentration),
+            product_sheet: text(&self.create_product_producer_sheet),
+            product_number_per_carton: count(self.create_product_number_per_carton),
+            product_number_per_bag: count(self.create_product_number_per_bag),
+            name: self
+                .create_product_name_widget
+                .selected
+                .first()
+                .map(|item| Name {
+                    name_id: item.id,
+                    name_label: item.label.clone(),
+                    ..Default::default()
+                })
+                .unwrap_or_default(),
+            empirical_formula: self
+                .create_product_empirical_formula_widget
+                .selected
+                .first()
+                .map(|item| EmpiricalFormula {
+                    empirical_formula_id: item.id,
+                    empirical_formula_label: item.label.clone(),
+                    ..Default::default()
+                }),
+            linear_formula: self
+                .create_product_linear_formula_widget
+                .selected
+                .first()
+                .map(|item| LinearFormula {
+                    linear_formula_id: item.id,
+                    linear_formula_label: item.label.clone(),
+                    ..Default::default()
+                }),
+            physical_state: self
+                .create_product_physical_state_widget
+                .selected
+                .first()
+                .map(|item| PhysicalState {
+                    physical_state_id: item.id,
+                    physical_state_label: item.label.clone(),
+                    ..Default::default()
+                }),
+            signal_word: self
+                .create_product_signal_word_widget
+                .selected
+                .first()
+                .map(|item| SignalWord {
+                    signal_word_id: item.id,
+                    signal_word_label: item.label.clone(),
+                    ..Default::default()
+                }),
+            cas_number: self
+                .create_product_cas_number_widget
+                .selected
+                .first()
+                .map(|item| CasNumber {
+                    cas_number_id: item.id,
+                    cas_number_label: item.label.clone(),
+                    ..Default::default()
+                }),
+            ce_number: self
+                .create_product_ce_number_widget
+                .selected
+                .first()
+                .map(|item| CeNumber {
+                    ce_number_id: item.id,
+                    ce_number_label: item.label.clone(),
+                    ..Default::default()
+                }),
+            producer_ref: self
+                .create_product_producer_ref_widget
+                .selected
+                .first()
+                .map(|item| ProducerRef {
+                    producer_ref_id: item.id,
+                    producer_ref_label: item.label.clone(),
+                    producer: producer.clone(),
+                    ..Default::default()
+                }),
+            category: self
+                .create_product_category_widget
+                .selected
+                .first()
+                .map(|item| Category {
+                    category_id: item.id,
+                    category_label: item.label.clone(),
+                    ..Default::default()
+                }),
+            unit_temperature: unit(&self.create_product_unit_temperature_widget),
+            unit_molecular_weight: unit(&self.create_product_unit_molecular_weight_widget),
+            unit_concentration: unit(&self.create_product_unit_concentration_widget),
+            classes_of_compound: selected_items(
+                &self.create_product_class_of_compound_widget,
+                |item| ClassOfCompound {
+                    class_of_compound_id: item.id,
+                    class_of_compound_label: item.label.clone(),
+                    ..Default::default()
+                },
+            ),
+            synonyms: selected_items(&self.create_product_synonym_widget, |item| Name {
+                name_id: item.id,
+                name_label: item.label.clone(),
+                ..Default::default()
+            }),
+            symbols: selected_items(&self.create_product_symbol_widget, |item| Symbol {
+                symbol_id: item.id,
+                symbol_label: item.label.clone(),
+                ..Default::default()
+            }),
+            hazard_statements: selected_items(
+                &self.create_product_hazard_statement_widget,
+                |item| HazardStatement {
+                    hazard_statement_id: item.id,
+                    hazard_statement_label: item.label.clone(),
+                    ..Default::default()
+                },
+            ),
+            precautionary_statements: selected_items(
+                &self.create_product_precautionary_statement_widget,
+                |item| PrecautionaryStatement {
+                    precautionary_statement_id: item.id,
+                    precautionary_statement_label: item.label.clone(),
+                    ..Default::default()
+                },
+            ),
+            supplier_refs: selected_items(&self.create_product_supplier_refs_widget, |item| {
+                SupplierRef {
+                    supplier_ref_id: item.id,
+                    supplier_ref_label: item.label.clone(),
+                    supplier: supplier.clone(),
+                    ..Default::default()
+                }
+            }),
+            tags: selected_items(&self.create_product_tag_widget, |item| Tag {
+                tag_id: item.id,
+                tag_label: item.label.clone(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        }
     }
 
     pub fn new() -> Self {
@@ -1059,7 +1268,11 @@ impl CreateProductForm {
 
                                         if ui.add(Button::icon_text(first_char(&icons::ERASER), t!("create_product_form_action_create").to_string()).size(ButtonSize::Large))
                                         .clicked()
-                                        {}
+                                        {
+                                            application_state.action.push_back(Action::CreateProduct(
+                                                Box::new(self.to_product()),
+                                            ));
+                                        }
                                     },
                                 );
                             });
@@ -1095,6 +1308,12 @@ fn filled_frame<R>(
     frame.show(ui, add_contents)
 }
 
+/// The selected items of a select2 widget, built with `item`, or `None` when
+/// none is selected.
+fn selected_items<T>(widget: &EguiSelect2, item: impl Fn(&SelectItem) -> T) -> Option<Vec<T>> {
+    (!widget.selected.is_empty()).then(|| widget.selected.iter().map(item).collect())
+}
+
 /// Shows a validation error as a red badge, for the text fields and the
 /// select2 widgets of the form.
 fn error_badge(ui: &mut egui::Ui, error: &str) -> egui::Response {
@@ -1103,9 +1322,61 @@ fn error_badge(ui: &mut egui::Ui, error: &str) -> egui::Response {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::unwrap_used)]
+
     use super::CreateProductForm;
     use crate::types::ProductType;
     use egui_select2::select2::SelectItem;
+
+    fn item(id: Option<u64>, label: &str) -> SelectItem {
+        SelectItem {
+            id,
+            label: label.to_string(),
+        }
+    }
+
+    #[test]
+    fn test_to_product() {
+        let mut form = CreateProductForm::new();
+        form.create_product_type = ProductType::Biological;
+        form.create_product_name_widget.selected = vec![item(None, "bovine serum albumin")];
+        form.create_product_tag_widget.selected = vec![item(Some(3), "fridge"), item(None, "new")];
+        form.create_product_producer_widget.selected = vec![item(Some(1), "Acros Organics")];
+        form.create_product_producer_ref_widget.selected = vec![item(Some(2), "ETOH-99")];
+        form.create_product_temperature = -20.0;
+        form.create_product_unit_temperature_widget.selected = vec![item(Some(14), "°C")];
+        form.create_product_specificity = "pure".to_string();
+        form.create_product_restricted = true;
+
+        let mut product = form.to_product();
+
+        assert!(matches!(
+            product.product_type,
+            chimitheque_types::producttype::ProductType::Bio
+        ));
+        assert_eq!(product.name.name_id, None);
+        assert_eq!(product.name.name_label, "bovine serum albumin");
+        let tags = product.tags.as_ref().unwrap();
+        assert_eq!(tags.len(), 2);
+        assert_eq!(tags[0].tag_id, Some(3));
+        let producer_ref = product.producer_ref.as_ref().unwrap();
+        assert_eq!(producer_ref.producer_ref_id, Some(2));
+        assert_eq!(producer_ref.producer.producer_id, Some(1));
+        assert_eq!(product.product_temperature, Some(-20.0));
+        assert_eq!(product.unit_temperature.as_ref().unwrap().unit_id, Some(14));
+        assert_eq!(product.product_specificity.as_deref(), Some("pure"));
+        assert!(product.product_restricted);
+        // Empty fields are not set.
+        assert_eq!(product.product_inchi, None);
+        assert_eq!(product.product_molecular_weight, None);
+        assert_eq!(product.product_number_per_carton, None);
+        assert!(product.synonyms.is_none());
+        assert!(product.supplier_refs.is_none());
+
+        // The product passes the validation of the backend.
+        product.sanitize_and_validate().unwrap();
+        assert_eq!(product.name.name_label, "BOVINE SERUM ALBUMIN");
+    }
 
     #[test]
     fn test_reset_form() {

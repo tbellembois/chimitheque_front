@@ -30,6 +30,7 @@ pub enum Action {
     GetPeople,
     ExportProducts,
     ExportStorages,
+    CreateProduct(Box<chimitheque_types::product::Product>),
 }
 
 /// Application state.
