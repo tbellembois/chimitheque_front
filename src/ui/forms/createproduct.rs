@@ -472,8 +472,9 @@ impl CreateProductForm {
     ///      `chimitheque_types::product::Product`: tags, category, name and
     ///      synonyms for all types; chemical identifiers (`InChI`, `InChIKey`,
     ///      SMILES), formulas, molecular weight and concentration for chemicals;
-    ///      temperature, producer and supplier references for biologicals;
-    ///      numbers per carton and per bag for consumables
+    ///      temperature and supplier references for biologicals; numbers per
+    ///      carton and per bag for consumables; the required producer and
+    ///      producer reference for biologicals and consumables
     ///    - File upload for molecule images
     ///    - Action buttons (Cancel/Create)
     /// 3. Handling user interactions and validation states
@@ -830,12 +831,19 @@ impl CreateProductForm {
                                                         .ui(ui);
                                                 });
                                             ui.end_row();
+                                        }
 
-                                            // Producer, then one of its references.
-                                            self.create_product_producer_widget
-                                                .configuration
-                                                .min_size = egui::vec2(ui.available_width(), 0.0);
-                                            self.create_product_producer_widget.ui(ui);
+                                        if is_biological || is_consumable {
+                                            // Producer, required, then one of its references, required.
+                                            egui::Frame::group(ui.style())
+                                                .stroke(egui::Stroke::NONE)
+                                                .show(ui, |ui| {
+                                                    ui.label(icons::ASTERISK.regular());
+                                                    self.create_product_producer_widget
+                                                        .configuration
+                                                        .min_size = egui::vec2(ui.available_width(), 0.0);
+                                                    self.create_product_producer_widget.ui(ui);
+                                                });
                                             let producer_id = self
                                                 .create_product_producer_widget
                                                 .selected
@@ -874,12 +882,19 @@ impl CreateProductForm {
                                                     },
                                                 );
                                             }
-                                            self.create_product_producer_ref_widget
-                                                .configuration
-                                                .min_size = egui::vec2(ui.available_width(), 0.0);
-                                            self.create_product_producer_ref_widget.ui(ui);
+                                            egui::Frame::group(ui.style())
+                                                .stroke(egui::Stroke::NONE)
+                                                .show(ui, |ui| {
+                                                    ui.label(icons::ASTERISK.regular());
+                                                    self.create_product_producer_ref_widget
+                                                        .configuration
+                                                        .min_size = egui::vec2(ui.available_width(), 0.0);
+                                                    self.create_product_producer_ref_widget.ui(ui);
+                                                });
                                             ui.end_row();
+                                        }
 
+                                        if is_biological {
                                             // Supplier, then some of its references.
                                             self.create_product_supplier_widget
                                                 .configuration
