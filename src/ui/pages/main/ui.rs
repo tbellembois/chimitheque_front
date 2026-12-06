@@ -138,17 +138,20 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
                 ui.add_space(40.0);
 
                 // Menu.
-                ui.add(TabBar::new(
-                    &mut app.state.active_tab,
-                    [
-                        t!("menu_bookmarks").as_str(),
-                        t!("menu_products").as_str(),
-                        t!("menu_pubchem").as_str(),
-                        t!("menu_storelocations").as_str(),
-                        t!("menu_entities").as_str(),
-                        t!("menu_people").as_str(),
-                    ],
-                ));
+                ui.add(
+                    TabBar::new(
+                        &mut app.state.active_tab,
+                        [
+                            t!("menu_bookmarks").as_str(),
+                            t!("menu_products").as_str(),
+                            t!("menu_pubchem").as_str(),
+                            t!("menu_storelocations").as_str(),
+                            t!("menu_entities").as_str(),
+                            t!("menu_people").as_str(),
+                        ],
+                    )
+                    .font_size(Theme::current(ui.ctx()).typography.heading),
+                );
 
                 if app.state.active_tab != app.state.previous_tab {
                     match app.state.active_tab {
