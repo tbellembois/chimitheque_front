@@ -817,22 +817,6 @@ impl CreateProductForm {
                                             ui.end_row();
                                         }
 
-                                        if is_biological {
-                                            // Temperature, with its unit.
-                                            egui::Frame::group(ui.style())
-                                                .stroke(egui::Stroke::NONE)
-                                                .show(ui, |ui| {
-                                                    ui.label(t!("create_product_form_temperature"));
-                                                    filled_frame(ui, self.create_product_temperature.abs() > 0.0, |ui| {
-                                                        ui.add(egui::DragValue::new(&mut self.create_product_temperature).speed(0.1))
-                                                    });
-                                                    self.create_product_unit_temperature_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
-                                                    self.create_product_unit_temperature_widget
-                                                        .ui(ui);
-                                                });
-                                            ui.end_row();
-                                        }
-
                                         if is_biological || is_consumable {
                                             // Producer, required, then one of its references, required.
                                             egui::Frame::group(ui.style())
@@ -895,6 +879,20 @@ impl CreateProductForm {
                                         }
 
                                         if is_biological {
+                                            // Temperature, with its unit.
+                                            egui::Frame::group(ui.style())
+                                                .stroke(egui::Stroke::NONE)
+                                                .show(ui, |ui| {
+                                                    ui.label(t!("create_product_form_temperature"));
+                                                    filled_frame(ui, self.create_product_temperature.abs() > 0.0, |ui| {
+                                                        ui.add(egui::DragValue::new(&mut self.create_product_temperature).speed(0.1))
+                                                    });
+                                                    self.create_product_unit_temperature_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
+                                                    self.create_product_unit_temperature_widget
+                                                        .ui(ui);
+                                                });
+                                            ui.end_row();
+
                                             // Supplier, then some of its references.
                                             self.create_product_supplier_widget
                                                 .configuration
