@@ -1,5 +1,6 @@
-use chimitheque_types::product::Product;
-use egui::{RichText, Vec2};
+use base64::{Engine, engine::general_purpose::STANDARD};
+use chimitheque_types::{product::Product, producttype::ProductType, unit::Unit};
+use egui::{RichText, Vec2, WidgetText};
 use egui_phosphor_icons::icons;
 use elegance::{Badge, BadgeTone, Button, Card};
 use rust_i18n::t;
@@ -55,22 +56,22 @@ pub fn render_product_label(
 
                 // Product empirical formula label.
                 if let Some(empirical_formula) = product.empirical_formula {
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            egui::RichText::new(t!("product_card_empirical_formula")).italics(),
-                        );
-                        ui.label(empirical_formula.empirical_formula_label);
-                    });
+                    field(
+                        ui,
+                        &t!("product_card_empirical_formula"),
+                        empirical_formula.empirical_formula_label,
+                    );
                 } else {
                     ui.label("");
                 }
 
                 // Product cas number label.
                 if let Some(cas_number) = product.cas_number {
-                    ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new(t!("product_card_cas_number")).italics());
-                        ui.label(cas_number.cas_number_label);
-                    });
+                    field(
+                        ui,
+                        &t!("product_card_cas_number"),
+                        cas_number.cas_number_label,
+                    );
                 } else {
                     ui.label("");
                 }
@@ -81,10 +82,7 @@ pub fn render_product_label(
 
                 if let Some(product_sc) = product.product_sc {
                     if product_sc > 0 {
-                        ui.horizontal(|ui| {
-                            ui.label(egui::RichText::new(t!("product_label_storages")).italics());
-                            ui.label(product_sc.to_string());
-                        });
+                        field(ui, &t!("product_label_storages"), product_sc.to_string());
                     } else {
                         ui.label("");
                     }
@@ -226,220 +224,373 @@ pub fn render_product_label(
 
                 ui.separator();
 
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new(t!("product_card_product_id")).italics());
-                    ui.label(product.product_id.unwrap_or_default().to_string());
-                });
-                // ui.horizontal(|ui| {
-                //     ui.label(RichText::new(t!("product_card_name")).italics());
-                //     ui.label(product.name.name_label);
-                // });
-                if let Some(synonyms) = product.synonyms {
+                field(
+                    ui,
+                    &t!("product_card_product_id"),
+                    product.product_id.unwrap_or_default().to_string(),
+                );
+
+                optional_field(
+                    ui,
+                    &t!("product_card_synonyms"),
+                    product.synonyms.map(|synonyms| {
+                        synonyms
+                            .into_iter()
+                            .map(|synonym| synonym.name_label)
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    }),
+                );
+                optional_field(
+                    ui,
+                    &t!("product_card_product_specificity"),
+                    product.product_specificity,
+                );
+
+                optional_field(
+                    ui,
+                    &t!("product_card_linear_formula"),
+                    product
+                        .linear_formula
+                        .map(|linear_formula| linear_formula.linear_formula_label),
+                );
+
+                optional_field(
+                    ui,
+                    &t!("product_card_ce_number"),
+                    product.ce_number.map(|ce_number| ce_number.ce_number_label),
+                );
+
+                // Identification.
+                field(
+                    ui,
+                    &t!("product_card_product_type"),
+                    match product.product_type {
+                        ProductType::Chem => t!("create_product_form_product_type_chemical"),
+                        ProductType::Bio => t!("create_product_form_product_type_biological"),
+                        ProductType::Cons => t!("create_product_form_product_type_consumable"),
+                    }
+                    .to_string(),
+                );
+                optional_field(
+                    ui,
+                    &t!("product_card_category"),
+                    product.category.map(|category| category.category_label),
+                );
+                optional_field(
+                    ui,
+                    &t!("product_card_tags"),
+                    product.tags.map(|tags| {
+                        tags.into_iter()
+                            .map(|tag| tag.tag_label)
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    }),
+                );
+
+                // Chemical identifiers.
+                optional_field(ui, &t!("product_card_product_inchi"), product.product_inchi);
+                optional_field(
+                    ui,
+                    &t!("product_card_product_inchikey"),
+                    product.product_inchikey,
+                );
+                optional_field(
+                    ui,
+                    &t!("product_card_product_canonical_smiles"),
+                    product.product_canonical_smiles,
+                );
+
+                // Measures, with their units.
+                optional_field(
+                    ui,
+                    &t!("product_card_product_molecular_weight"),
+                    product
+                        .product_molecular_weight
+                        .map(|value| with_unit(value, product.unit_molecular_weight.as_ref())),
+                );
+                optional_field(
+                    ui,
+                    &t!("product_card_product_concentration"),
+                    product
+                        .product_concentration
+                        .map(|value| with_unit(value, product.unit_concentration.as_ref())),
+                );
+                optional_field(
+                    ui,
+                    &t!("product_card_product_temperature"),
+                    product
+                        .product_temperature
+                        .map(|value| with_unit(value, product.unit_temperature.as_ref())),
+                );
+                optional_field(
+                    ui,
+                    &t!("product_card_physical_state"),
+                    product
+                        .physical_state
+                        .map(|physical_state| physical_state.physical_state_label),
+                );
+                optional_field(
+                    ui,
+                    &t!("product_card_classes_of_compound"),
+                    product.classes_of_compound.map(|classes| {
+                        classes
+                            .into_iter()
+                            .map(|class| class.class_of_compound_label)
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    }),
+                );
+
+                // Hazards.
+                optional_field(
+                    ui,
+                    &t!("product_card_signal_word"),
+                    product
+                        .signal_word
+                        .map(|signal_word| signal_word.signal_word_label),
+                );
+                if let Some(symbols) = product.symbols
+                    && !symbols.is_empty()
+                {
                     ui.horizontal_wrapped(|ui| {
-                        ui.label(RichText::new(t!("product_card_synonyms")).italics());
-                        for synonym in synonyms {
-                            ui.label(synonym.name_label);
-                            ui.add_space(10.0);
+                        ui.label(RichText::new(t!("product_card_symbols")).italics());
+                        for symbol in symbols {
+                            // The GHS pictograms are loaded as `ghs01` to `ghs09` textures.
+                            if let Some(texture) =
+                                app.textures.get(&symbol.symbol_label.to_lowercase())
+                            {
+                                ui.add(
+                                    egui::Image::new(texture).fit_to_exact_size(Vec2::splat(40.0)),
+                                )
+                                .on_hover_text(symbol.symbol_label);
+                            } else {
+                                ui.label(symbol.symbol_label);
+                            }
                         }
                     });
                 }
-                if let Some(specificity) = product.product_specificity
-                    && !specificity.is_empty()
+                list_field(
+                    ui,
+                    &t!("product_card_hazard_statements"),
+                    product
+                        .hazard_statements
+                        .unwrap_or_default()
+                        .into_iter()
+                        .map(|hazard_statement| {
+                            format!(
+                                "{} {}",
+                                hazard_statement.hazard_statement_reference,
+                                hazard_statement.hazard_statement_label
+                            )
+                        }),
+                );
+                list_field(
+                    ui,
+                    &t!("product_card_precautionary_statements"),
+                    product
+                        .precautionary_statements
+                        .unwrap_or_default()
+                        .into_iter()
+                        .map(|precautionary_statement| {
+                            format!(
+                                "{} {}",
+                                precautionary_statement.precautionary_statement_reference,
+                                precautionary_statement.precautionary_statement_label
+                            )
+                        }),
+                );
+                optional_field(
+                    ui,
+                    &t!("product_card_product_hs_cmr"),
+                    product.product_hs_cmr,
+                );
+                if product.product_restricted || product.product_radioactive {
+                    ui.horizontal(|ui| {
+                        if product.product_restricted {
+                            ui.add(Badge::new(
+                                t!("product_card_product_restricted").to_string(),
+                                BadgeTone::Warning,
+                            ));
+                        }
+                        if product.product_radioactive {
+                            ui.add(Badge::new(
+                                t!("product_card_product_radioactive").to_string(),
+                                BadgeTone::Danger,
+                            ));
+                        }
+                    });
+                }
+
+                // Formula pictures and documents.
+                if let Some(twod_formula) = product.product_twod_formula
+                    && !twod_formula.is_empty()
                 {
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new(t!("product_card_product_specificity")).italics());
-                        ui.label(specificity);
-                    });
+                    // The picture is stored in base64, possibly as a data URL. A
+                    // picture that can not be decoded is not shown.
+                    let base64 = twod_formula
+                        .split_once("base64,")
+                        .map_or(twod_formula.as_str(), |(_, data)| data);
+                    if let Ok(bytes) = STANDARD.decode(base64) {
+                        ui.label(
+                            RichText::new(t!("product_card_product_twod_formula_picture"))
+                                .italics(),
+                        );
+                        ui.add(
+                            egui::Image::from_bytes(
+                                format!(
+                                    "bytes://product_twod_formula_{}",
+                                    product.product_id.unwrap_or_default()
+                                ),
+                                bytes,
+                            )
+                            .fit_to_exact_size(Vec2::splat(150.0)),
+                        );
+                    }
                 }
-                // if let Some(empirical_formula) = product.empirical_formula {
-                //     ui.horizontal(|ui| {
-                //         ui.label(RichText::new(t!("product_card_empirical_formula")).italics());
-                //         ui.label(empirical_formula.empirical_formula_label);
-                //     });
-                // }
-                if let Some(linear_formula) = product.linear_formula {
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new(t!("product_card_linear_formula")).italics());
-                        ui.label(linear_formula.linear_formula_label);
-                    });
-                }
-                // if let Some(cas_number) = product.cas_number {
-                //     ui.horizontal(|ui| {
-                //         ui.label(RichText::new(t!("product_card_cas_number")).italics());
-                //         ui.label(cas_number.cas_number_label);
-                //     });
-                // }
-                if let Some(ce_number) = product.ce_number {
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new(t!("product_card_ce_number")).italics());
-                        ui.label(ce_number.ce_number_label);
-                    });
-                }
+                link_field(
+                    ui,
+                    &t!("product_card_product_threed_formula_link"),
+                    product.product_threed_formula,
+                );
+                link_field(ui, &t!("product_card_product_msds"), product.product_msds);
+                link_field(ui, &t!("product_card_product_sheet"), product.product_sheet);
+
+                // Producer and suppliers.
+                optional_field(
+                    ui,
+                    &t!("product_card_producer_ref"),
+                    product.producer_ref.map(|producer_ref| {
+                        format!(
+                            "{} ({})",
+                            producer_ref.producer_ref_label, producer_ref.producer.producer_label
+                        )
+                    }),
+                );
+                list_field(
+                    ui,
+                    &t!("product_card_supplier_refs"),
+                    product
+                        .supplier_refs
+                        .unwrap_or_default()
+                        .into_iter()
+                        .map(|supplier_ref| {
+                            format!(
+                                "{} ({})",
+                                supplier_ref.supplier_ref_label,
+                                supplier_ref.supplier.supplier_label
+                            )
+                        }),
+                );
+
+                // Packaging.
+                optional_field(
+                    ui,
+                    &t!("product_card_product_number_per_carton"),
+                    product
+                        .product_number_per_carton
+                        .map(|number| number.to_string()),
+                );
+                optional_field(
+                    ui,
+                    &t!("product_card_product_number_per_bag"),
+                    product
+                        .product_number_per_bag
+                        .map(|number| number.to_string()),
+                );
+
+                // Comments.
+                optional_field(
+                    ui,
+                    &t!("product_card_product_disposal_comment"),
+                    product.product_disposal_comment,
+                );
+                optional_field(
+                    ui,
+                    &t!("product_card_product_remark"),
+                    product.product_remark,
+                );
+
+                // Creator and availability.
+                optional_field(
+                    ui,
+                    &t!("product_card_person"),
+                    Some(product.person.person_email),
+                );
+                list_field(
+                    ui,
+                    &t!("product_card_product_availability"),
+                    product
+                        .product_availability
+                        .unwrap_or_default()
+                        .into_iter()
+                        .map(|entity| entity.entity_name),
+                );
             }
         });
     });
+}
 
-    //     custom_group_frame.show(ui, |ui| {
-    //         TableBuilder::new(ui)
-    //             .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
-    //             .column(Column::auto())
-    //             .column(Column::remainder())
-    //             .column(Column::auto())
-    //             .column(Column::auto())
-    //             .column(Column::auto())
-    //             .id_salt(format!(
-    //                 "{}_{}_product_label",
-    //                 product.product_id.unwrap_or_default(),
-    //                 product.name.name_label
-    //             ))
-    //             .body(|mut body| {
-    //                 body.row(50.0, |mut row| {
-    //                     row.col(|ui| {
-    //                         if product_card_shown {
-    //                             if ui
-    //                                 .add(
-    //                                     Button::icon(
-    //                                         icons::MINUS
-    //                                             .fill()
-    //                                             .text()
-    //                                             .chars()
-    //                                             .next()
-    //                                             .unwrap_or_default(),
-    //                                         "".to_string(),
-    //                                     )
-    //                                     .outline(),
-    //                                 )
-    //                                 .clicked()
-    //                             {
-    //                                 app.product_state
-    //                                     .product_cards_shown
-    //                                     .retain(|id| *id != product.product_id.unwrap_or_default());
-    //                             }
-    //                         } else if ui
-    //                             .add(
-    //                                 Button::icon(
-    //                                     icons::PLUS.fill().text().chars().next().unwrap_or_default(),
-    //                                     "".to_string(),
-    //                                 )
-    //                                 .outline(),
-    //                             )
-    //                             .clicked()
-    //                         {
-    //                             app.product_state
-    //                                 .product_cards_shown
-    //                                 .push(product.product_id.unwrap_or_default());
-    //                         }
-    //                     });
-    //
-    //                     row.col(|ui| {
-    //                         ui.label(product.name.clone().name_label);
-    //
-    //                         if let Some(product_sl) = product.product_sl {
-    //                             ui.label(icons::DRESSER.regular());
-    //                             ui.label(product_sl);
-    //                         }
-    //
-    //                         if let Some(product_sc) = product.product_sc {
-    //                             ui.label(
-    //                                 RichText::new(format!(
-    //                                     "[ {}: {product_sc} ]",
-    //                                     t!("product_label_storages")
-    //                                 ))
-    //                                 .color(weak_text_color),
-    //                             );
-    //                         }
-    //                     });
-    //
-    //                     row.col(|ui| {
-    //                         ui.label(
-    //                             product
-    //                                 .empirical_formula
-    //                                 .clone()
-    //                                 .unwrap_or(EmpiricalFormula {
-    //                                     empirical_formula_label: String::new(),
-    //                                     ..Default::default()
-    //                                 })
-    //                                 .empirical_formula_label,
-    //                         );
-    //                     });
-    //
-    //                     row.col(|ui| {
-    //                         ui.label(
-    //                             product
-    //                                 .cas_number
-    //                                 .clone()
-    //                                 .unwrap_or(CasNumber {
-    //                                     cas_number_label: String::new(),
-    //                                     ..Default::default()
-    //                                 })
-    //                                 .cas_number_label,
-    //                         );
-    //
-    //                         // Show CAS number CMR category.
-    //                         if let Some(cas_number) = product.cas_number.clone()
-    //                             && let Some(cas_number_cmr) = cas_number.cas_number_cmr
-    //                         {
-    //                             ui.label(cas_number_cmr);
-    //                         }
-    //
-    //                         // Show inflammable symbol.
-    //                         if let Some(hs_cmr) = product.product_hs_cmr {
-    //                             ui.label(hs_cmr);
-    //                         }
-    //
-    //                         if let Some(symbols) = product.symbols {
-    //                             for symbol in symbols {
-    //                                 if symbol.symbol_label == "GHS02" {
-    //                                     ui.add(egui::Image::new("file://assets/GHS02.svg"));
-    //                                 }
-    //                             }
-    //                         }
-    //                     });
-    //
-    //                     row.col(|ui| {
-    //                         if product_card_actions_shown {
-    //                             if ui
-    //                                 .add(
-    //                                     Button::icon(
-    //                                         icons::DOTS_THREE
-    //                                             .fill()
-    //                                             .text()
-    //                                             .chars()
-    //                                             .next()
-    //                                             .unwrap_or_default(),
-    //                                         "".to_string(),
-    //                                     )
-    //                                     .outline(),
-    //                                 )
-    //                                 .clicked()
-    //                             {
-    //                                 app.product_state
-    //                                     .product_cards_actions_shown
-    //                                     .retain(|id| *id != product.product_id.unwrap_or_default());
-    //                             }
-    //                         } else if ui
-    //                             .add(
-    //                                 Button::icon(
-    //                                     icons::DOTS_THREE
-    //                                         .fill()
-    //                                         .text()
-    //                                         .chars()
-    //                                         .next()
-    //                                         .unwrap_or_default(),
-    //                                     "".to_string(),
-    //                                 )
-    //                                 .outline(),
-    //                             )
-    //                             .clicked()
-    //                         {
-    //                             app.product_state
-    //                                 .product_cards_actions_shown
-    //                                 .push(product.product_id.unwrap_or_default());
-    //                         }
-    //                     });
-    //                 });
-    //             });
-    //
+/// Shows a product field: its name in italics, followed by its value.
+fn field(ui: &mut egui::Ui, name: &str, value: impl Into<WidgetText>) {
+    ui.horizontal_wrapped(|ui| {
+        ui.label(RichText::new(name).italics());
+        ui.label(value);
+    });
+}
 
-    //     });
+/// Shows an optional text field of a product, when it is set and not empty.
+fn optional_field(ui: &mut egui::Ui, name: &str, value: Option<String>) {
+    if let Some(value) = value
+        && !value.is_empty()
+    {
+        field(ui, name, value);
+    }
+}
+
+/// Shows an optional link of a product, when it is set and not empty.
+fn link_field(ui: &mut egui::Ui, name: &str, url: Option<String>) {
+    if let Some(url) = url
+        && !url.is_empty()
+    {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new(name).italics());
+            ui.hyperlink(url);
+        });
+    }
+}
+
+/// Shows a list field of a product, one item per line, when it has items.
+fn list_field(ui: &mut egui::Ui, name: &str, items: impl IntoIterator<Item = String>) {
+    let mut items = items.into_iter().peekable();
+    if items.peek().is_some() {
+        ui.label(RichText::new(name).italics());
+        for item in items {
+            ui.label(item);
+        }
+    }
+}
+
+/// Formats a measure with its unit, if any.
+fn with_unit(value: f64, unit: Option<&Unit>) -> String {
+    match unit {
+        Some(unit) => format!("{value} {}", unit.unit_label),
+        None => value.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::with_unit;
+    use chimitheque_types::unit::Unit;
+
+    #[test]
+    fn test_with_unit() {
+        let unit = Unit {
+            unit_label: "g/mol".to_string(),
+            ..Default::default()
+        };
+        assert_eq!(with_unit(18.015, Some(&unit)), "18.015 g/mol");
+        assert_eq!(with_unit(-20.0, None), "-20");
+    }
 }
