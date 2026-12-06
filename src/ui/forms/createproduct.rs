@@ -140,6 +140,7 @@ impl CreateProductForm {
                 t!("select2_hint_tag").as_str(),
                 Some(translations.clone()),
                 None,
+                Some(Box::new(error_badge)),
                 Some(Arc::new(validators::tag::validate)),
                 Some(Configuration {
                     multiple: true,
@@ -154,6 +155,7 @@ impl CreateProductForm {
                 Some(translations.clone()),
                 None,
                 None,
+                None,
                 Some(Configuration {
                     multiple: false,
                     read_only: true,
@@ -166,6 +168,7 @@ impl CreateProductForm {
                 t!("select2_hint_name").as_str(),
                 Some(translations.clone()),
                 None,
+                Some(Box::new(error_badge)),
                 Some(Arc::new(validators::name::validate)),
                 Some(Configuration {
                     multiple: false,
@@ -179,6 +182,7 @@ impl CreateProductForm {
                 t!("select2_hint_synonym").as_str(),
                 Some(translations.clone()),
                 None,
+                Some(Box::new(error_badge)),
                 Some(Arc::new(validators::name::validate)),
                 Some(Configuration {
                     multiple: true,
@@ -192,6 +196,7 @@ impl CreateProductForm {
                 t!("select2_hint_empirical_formula").as_str(),
                 Some(translations.clone()),
                 None,
+                Some(Box::new(error_badge)),
                 Some(Arc::new(validators::empiricalformula::validate)),
                 Some(Configuration {
                     multiple: false,
@@ -205,6 +210,7 @@ impl CreateProductForm {
                 t!("select2_hint_linear_formula").as_str(),
                 Some(translations.clone()),
                 None,
+                Some(Box::new(error_badge)),
                 Some(Arc::new(validators::linearformula::validate)),
                 Some(Configuration {
                     multiple: false,
@@ -218,6 +224,7 @@ impl CreateProductForm {
                 t!("select2_hint_cas_number").as_str(),
                 Some(translations.clone()),
                 None,
+                Some(Box::new(error_badge)),
                 Some(Arc::new(validators::casnumber::validate)),
                 Some(Configuration {
                     multiple: false,
@@ -231,6 +238,7 @@ impl CreateProductForm {
                 t!("select2_hint_ce_number").as_str(),
                 Some(translations.clone()),
                 None,
+                Some(Box::new(error_badge)),
                 Some(Arc::new(validators::cenumber::validate)),
                 Some(Configuration {
                     multiple: false,
@@ -243,6 +251,7 @@ impl CreateProductForm {
                 Arc::new(crate::api::unitmolecularweight::load_suggestions),
                 t!("select2_hint_unit_molecular_weight").as_str(),
                 Some(translations.clone()),
+                None,
                 None,
                 None,
                 Some(Configuration {
@@ -258,6 +267,7 @@ impl CreateProductForm {
                 Some(translations.clone()),
                 None,
                 None,
+                None,
                 Some(Configuration {
                     multiple: false,
                     read_only: true,
@@ -269,6 +279,7 @@ impl CreateProductForm {
                 Arc::new(crate::api::physicalstate::load_suggestions),
                 t!("select2_hint_physical_state").as_str(),
                 Some(translations.clone()),
+                None,
                 None,
                 None,
                 Some(Configuration {
@@ -283,6 +294,7 @@ impl CreateProductForm {
                 t!("select2_hint_class_of_compound").as_str(),
                 Some(translations.clone()),
                 None,
+                Some(Box::new(error_badge)),
                 Some(Arc::new(validators::classofcompound::validate)),
                 Some(Configuration {
                     multiple: true,
@@ -295,6 +307,7 @@ impl CreateProductForm {
                 Arc::new(crate::api::signalword::load_suggestions),
                 t!("select2_hint_signal_word").as_str(),
                 Some(translations.clone()),
+                None,
                 None,
                 None,
                 Some(Configuration {
@@ -310,6 +323,7 @@ impl CreateProductForm {
                 Some(translations.clone()),
                 None,
                 None,
+                None,
                 Some(Configuration {
                     multiple: true,
                     read_only: true,
@@ -321,6 +335,7 @@ impl CreateProductForm {
                 Arc::new(crate::api::hazardstatement::load_suggestions),
                 t!("select2_hint_hazard_statement").as_str(),
                 Some(translations.clone()),
+                None,
                 None,
                 None,
                 Some(Configuration {
@@ -336,6 +351,7 @@ impl CreateProductForm {
                 Some(translations.clone()),
                 None,
                 None,
+                None,
                 Some(Configuration {
                     multiple: true,
                     read_only: true,
@@ -347,6 +363,7 @@ impl CreateProductForm {
                 Arc::new(crate::api::unitconcentration::load_suggestions),
                 t!("select2_hint_unit_concentration").as_str(),
                 Some(translations.clone()),
+                None,
                 None,
                 None,
                 Some(Configuration {
@@ -362,6 +379,7 @@ impl CreateProductForm {
                 Some(translations.clone()),
                 None,
                 None,
+                None,
                 Some(Configuration {
                     multiple: false,
                     read_only: true,
@@ -375,6 +393,7 @@ impl CreateProductForm {
                 t!("select2_hint_producer_ref").as_str(),
                 Some(translations.clone()),
                 None,
+                Some(Box::new(error_badge)),
                 None,
                 Some(Configuration {
                     multiple: false,
@@ -390,6 +409,7 @@ impl CreateProductForm {
                 Some(translations.clone()),
                 None,
                 None,
+                None,
                 Some(Configuration {
                     multiple: false,
                     read_only: true,
@@ -403,6 +423,7 @@ impl CreateProductForm {
                 t!("select2_hint_supplier_ref").as_str(),
                 Some(translations.clone()),
                 None,
+                Some(Box::new(error_badge)),
                 None,
                 Some(Configuration {
                     multiple: true,
@@ -639,7 +660,7 @@ impl CreateProductForm {
                                                         self.inchi_error = inchi::validate(&self.create_product_inchi).err();
                                                     }
                                                     if let Some(error) = &self.inchi_error {
-                                                        ui.add(Badge::new(error.as_str(), BadgeTone::Danger).preserve_case());
+                                                        error_badge(ui, error);
                                                     }
                                                 });
 
@@ -652,7 +673,7 @@ impl CreateProductForm {
                                                         self.inchikey_error = inchikey::validate(&self.create_product_inchikey).err();
                                                     }
                                                     if let Some(error) = &self.inchikey_error {
-                                                        ui.add(Badge::new(error.as_str(), BadgeTone::Danger).preserve_case());
+                                                        error_badge(ui, error);
                                                     }
                                                 });
                                             ui.end_row();
@@ -666,7 +687,7 @@ impl CreateProductForm {
                                                         self.smiles_error = smiles::validate(&self.create_product_smiles).err();
                                                     }
                                                     if let Some(error) = &self.smiles_error {
-                                                        ui.add(Badge::new(error.as_str(), BadgeTone::Danger).preserve_case());
+                                                        error_badge(ui, error);
                                                     }
                                                 });
                                             ui.end_row();
@@ -1036,4 +1057,10 @@ fn filled_frame<R>(
         egui::Frame::new()
     };
     frame.show(ui, add_contents)
+}
+
+/// Shows a validation error as a red badge, for the text fields and the
+/// select2 widgets of the form.
+fn error_badge(ui: &mut egui::Ui, error: &str) -> egui::Response {
+    ui.add(Badge::new(error, BadgeTone::Danger).preserve_case())
 }
