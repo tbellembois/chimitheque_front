@@ -1018,10 +1018,10 @@ impl CreateProductForm {
                                 ui.with_layout(
                                     egui::Layout::right_to_left(egui::Align::TOP),
                                     |ui| {
-                                        ui.add(Button::icon_text(first_char(&icons::MAGIC_WAND), t!("create_product_form_action_cancel").to_string()).size(ButtonSize::Medium))
+                                        ui.add(Button::icon_text(first_char(&icons::MAGIC_WAND), t!("create_product_form_action_cancel").to_string()).size(ButtonSize::Large).accent(elegance::Accent::Red))
                                         .clicked();
 
-                                        if ui.add(Button::icon_text(first_char(&icons::ERASER), t!("create_product_form_action_create").to_string()).size(ButtonSize::Medium))
+                                        if ui.add(Button::icon_text(first_char(&icons::ERASER), t!("create_product_form_action_create").to_string()).size(ButtonSize::Large))
                                         .clicked()
                                         {}
                                     },

@@ -508,18 +508,20 @@ impl SearchForm {
 
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
                             if ui
-                                .add(Button::icon_text(
-                                    icons::LIST_MAGNIFYING_GLASS
-                                        .fill()
-                                        .text()
-                                        .chars()
-                                        .next()
-                                        .unwrap_or_default(),
-                                    t!("search_form_action_search").to_string(),
-                                ))
+                                .add(
+                                    Button::icon_text(
+                                        icons::LIST_MAGNIFYING_GLASS
+                                            .fill()
+                                            .text()
+                                            .chars()
+                                            .next()
+                                            .unwrap_or_default(),
+                                        t!("search_form_action_search").to_string(),
+                                    )
+                                    .size(ButtonSize::Large),
+                                )
                                 .clicked()
                             {
-                                self.is_expanded = false;
                                 self.search_offset = 0;
                                 application_state
                                     .action
@@ -527,16 +529,22 @@ impl SearchForm {
                                 application_state.active_page = Page::ProductList;
                             }
 
+                            ui.add_space(20.0);
+
                             if ui
-                                .add(Button::icon_text(
-                                    icons::ERASER
-                                        .fill()
-                                        .text()
-                                        .chars()
-                                        .next()
-                                        .unwrap_or_default(),
-                                    t!("search_form_action_reset_filter").to_string(),
-                                ))
+                                .add(
+                                    Button::icon_text(
+                                        icons::ERASER
+                                            .fill()
+                                            .text()
+                                            .chars()
+                                            .next()
+                                            .unwrap_or_default(),
+                                        t!("search_form_action_reset_filter").to_string(),
+                                    )
+                                    .accent(Accent::Green)
+                                    .size(ButtonSize::Medium),
+                                )
                                 .clicked()
                             {
                                 self.search_offset = 0;
@@ -560,8 +568,6 @@ impl SearchForm {
                                 self.search_product_cmr = false;
                             }
 
-                            ui.add_space(20.0);
-
                             if ui
                                 .add(
                                     Button::icon_text(
@@ -574,7 +580,7 @@ impl SearchForm {
                                         t!("search_form_shrink").to_string(),
                                     )
                                     .accent(Accent::Green)
-                                    .size(ButtonSize::Large),
+                                    .size(ButtonSize::Medium),
                                 )
                                 .clicked()
                             {
