@@ -38,7 +38,7 @@ pub fn render_product_label(
                 // Button to toggle the product card shown state.
                 if product_card_shown {
                     if ui
-                        .add(Button::icon(first_char(&icons::MINUS), String::new()).outline())
+                        .add(Button::icon(first_char(&icons::MINUS), String::new()))
                         .clicked()
                     {
                         app.product_state
@@ -46,7 +46,7 @@ pub fn render_product_label(
                             .retain(|id| *id != product.product_id.unwrap_or_default());
                     }
                 } else if ui
-                    .add(Button::icon(first_char(&icons::PLUS), String::new()).outline())
+                    .add(Button::icon(first_char(&icons::PLUS), String::new()))
                     .clicked()
                 {
                     app.product_state
@@ -56,7 +56,7 @@ pub fn render_product_label(
 
                 // Product empirical formula label.
                 if let Some(empirical_formula) = product.empirical_formula {
-                    field(
+                    grid_field(
                         ui,
                         &t!("product_card_empirical_formula"),
                         empirical_formula.empirical_formula_label,
@@ -67,7 +67,7 @@ pub fn render_product_label(
 
                 // Product cas number label.
                 if let Some(cas_number) = product.cas_number {
-                    field(
+                    grid_field(
                         ui,
                         &t!("product_card_cas_number"),
                         cas_number.cas_number_label,
@@ -82,7 +82,7 @@ pub fn render_product_label(
 
                 if let Some(product_sc) = product.product_sc {
                     if product_sc > 0 {
-                        field(ui, &t!("product_label_storages"), product_sc.to_string());
+                        grid_field(ui, &t!("product_label_storages"), product_sc.to_string());
                     } else {
                         ui.label("");
                     }
@@ -111,18 +111,15 @@ pub fn render_product_label(
                         &ehttp::Method::GET,
                         &app.permissions.clone(),
                     ) && ui
-                        .add(
-                            Button::icon_text(
-                                icons::PACKAGE
-                                    .fill()
-                                    .text()
-                                    .chars()
-                                    .next()
-                                    .unwrap_or_default(),
-                                t!("product_label_action_storages").to_string(),
-                            )
-                            .outline(),
-                        )
+                        .add(Button::icon_text(
+                            icons::PACKAGE
+                                .fill()
+                                .text()
+                                .chars()
+                                .next()
+                                .unwrap_or_default(),
+                            t!("product_label_action_storages").to_string(),
+                        ))
                         .clicked()
                     {
                         todo!()
@@ -134,18 +131,15 @@ pub fn render_product_label(
                         &ehttp::Method::POST,
                         &app.permissions.clone(),
                     ) && ui
-                        .add(
-                            Button::icon_text(
-                                icons::BOX_ARROW_DOWN
-                                    .fill()
-                                    .text()
-                                    .chars()
-                                    .next()
-                                    .unwrap_or_default(),
-                                t!("product_label_action_store").to_string(),
-                            )
-                            .outline(),
-                        )
+                        .add(Button::icon_text(
+                            icons::BOX_ARROW_DOWN
+                                .fill()
+                                .text()
+                                .chars()
+                                .next()
+                                .unwrap_or_default(),
+                            t!("product_label_action_store").to_string(),
+                        ))
                         .clicked()
                     {
                         todo!()
@@ -157,18 +151,15 @@ pub fn render_product_label(
                         &ehttp::Method::POST,
                         &app.permissions.clone(),
                     ) && ui
-                        .add(
-                            Button::icon_text(
-                                icons::PENCIL
-                                    .fill()
-                                    .text()
-                                    .chars()
-                                    .next()
-                                    .unwrap_or_default(),
-                                t!("product_label_action_edit").to_string(),
-                            )
-                            .outline(),
-                        )
+                        .add(Button::icon_text(
+                            icons::PENCIL
+                                .fill()
+                                .text()
+                                .chars()
+                                .next()
+                                .unwrap_or_default(),
+                            t!("product_label_action_edit").to_string(),
+                        ))
                         .clicked()
                     {
                         todo!()
@@ -181,18 +172,15 @@ pub fn render_product_label(
                         &ehttp::Method::PUT,
                         &app.permissions.clone(),
                     ) && ui
-                        .add(
-                            Button::icon_text(
-                                icons::BOOKMARK
-                                    .fill()
-                                    .text()
-                                    .chars()
-                                    .next()
-                                    .unwrap_or_default(),
-                                t!("product_label_action_bookmark").to_string(),
-                            )
-                            .outline(),
-                        )
+                        .add(Button::icon_text(
+                            icons::BOOKMARK
+                                .fill()
+                                .text()
+                                .chars()
+                                .next()
+                                .unwrap_or_default(),
+                            t!("product_label_action_bookmark").to_string(),
+                        ))
                         .clicked()
                     {
                         todo!()
@@ -204,18 +192,15 @@ pub fn render_product_label(
                         &ehttp::Method::GET,
                         &app.permissions.clone(),
                     ) && ui
-                        .add(
-                            Button::icon_text(
-                                icons::STACK
-                                    .fill()
-                                    .text()
-                                    .chars()
-                                    .next()
-                                    .unwrap_or_default(),
-                                t!("product_label_action_stock").to_string(),
-                            )
-                            .outline(),
-                        )
+                        .add(Button::icon_text(
+                            icons::STACK
+                                .fill()
+                                .text()
+                                .chars()
+                                .next()
+                                .unwrap_or_default(),
+                            t!("product_label_action_stock").to_string(),
+                        ))
                         .clicked()
                     {
                         todo!()
@@ -534,6 +519,15 @@ pub fn render_product_label(
 /// Shows a product field: its name in italics, followed by its value.
 fn field(ui: &mut egui::Ui, name: &str, value: impl Into<WidgetText>) {
     ui.horizontal_wrapped(|ui| {
+        ui.label(RichText::new(name).italics());
+        ui.label(value);
+    });
+}
+
+/// Shows a product field on a single line, sized to its content: a wrapped
+/// field takes the width the grid gives it, and squeezes its value there.
+fn grid_field(ui: &mut egui::Ui, name: &str, value: impl Into<WidgetText>) {
+    ui.horizontal(|ui| {
         ui.label(RichText::new(name).italics());
         ui.label(value);
     });
