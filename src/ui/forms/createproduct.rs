@@ -87,6 +87,9 @@ pub struct CreateProductForm {
     pub inchikey_error: Option<String>,
     /// Validation error of the SMILES field, if any.
     pub smiles_error: Option<String>,
+    /// Validation error of the whole product, shown when the user clicks
+    /// Create.
+    pub product_error: Option<String>,
 }
 
 impl CreateProductForm {
@@ -681,6 +684,7 @@ impl CreateProductForm {
             inchi_error: None,
             inchikey_error: None,
             smiles_error: None,
+            product_error: None,
         }
     }
 
@@ -1269,9 +1273,17 @@ impl CreateProductForm {
                                         if ui.add(Button::icon_text(first_char(&icons::ERASER), t!("create_product_form_action_create").to_string()).size(ButtonSize::Large))
                                         .clicked()
                                         {
-                                            application_state.action.push_back(Action::CreateProduct(
-                                                Box::new(self.to_product()),
-                                            ));
+                                            match validators::product::validate(self.to_product()) {
+                                                Ok(product) => {
+                                                    self.product_error = None;
+                                                    application_state.action.push_back(Action::CreateProduct(Box::new(product)));
+                                                }
+                                                Err(error) => self.product_error = Some(error),
+                                            }
+                                        }
+
+                                        if let Some(error) = &self.product_error {
+                                            error_badge(ui, error);
                                         }
                                     },
                                 );
