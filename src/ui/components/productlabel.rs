@@ -2,7 +2,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use chimitheque_types::{product::Product, producttype::ProductType, unit::Unit};
 use egui::{RichText, Vec2, WidgetText};
 use egui_phosphor_icons::icons;
-use elegance::{Badge, BadgeTone, Button, Card};
+use elegance::{Badge, BadgeTone, Button, Card, Theme};
 use rust_i18n::t;
 
 use crate::ui::app::App;
@@ -23,8 +23,10 @@ pub fn render_product_label(
         ui.vertical(|ui| {
             ui.add_sized(
                 [ui.available_width(), 0.0],
-                egui::Label::new(product.name.clone().name_label)
-                    .wrap_mode(egui::TextWrapMode::Truncate),
+                egui::Label::new(
+                    Theme::current(ui.ctx()).heading_text(product.name.clone().name_label),
+                )
+                .wrap_mode(egui::TextWrapMode::Truncate),
             );
 
             egui::Grid::new(format!(
@@ -208,6 +210,11 @@ pub fn render_product_label(
                 });
 
                 ui.separator();
+
+                // egui gives each horizontal row (a field) the height of a
+                // button: fit the rows to their text instead, as the lines of
+                // the list fields, so that all the fields are evenly spaced.
+                ui.spacing_mut().interact_size.y = 0.0;
 
                 field(
                     ui,
