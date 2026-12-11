@@ -25,7 +25,7 @@ use crate::{
     elog,
     types::ProductType,
     ui::{
-        state::{Action, ApplicationState},
+        state::{Action, ApplicationState, Page},
         validators::{self, inchi, inchikey, smiles},
     },
     utils::first_char,
@@ -1423,8 +1423,17 @@ impl CreateProductForm {
                                 ui.with_layout(
                                     egui::Layout::right_to_left(egui::Align::TOP),
                                     |ui| {
-                                        ui.add(Button::icon_text(first_char(&icons::MAGIC_WAND), t!("create_product_form_action_cancel").to_string()).size(ButtonSize::Large).accent(elegance::Accent::Red))
-                                        .clicked();
+                                        if ui.add(Button::icon_text(first_char(&icons::MAGIC_WAND), t!("create_product_form_action_cancel").to_string()).size(ButtonSize::Large).accent(elegance::Accent::Red))
+                                        .clicked()
+                                        {
+                                            // Drop the product and go back to all the products.
+                                            self.reset_form();
+                                            self.update_product_id = None;
+
+                                            application_state.action.push_back(Action::ResetSearchFilters);
+                                            application_state.action.push_back(Action::GetProducts(false));
+                                            application_state.active_page = Page::ProductList;
+                                        }
 
                                         let save_label = if self.update_product_id.is_some() {
                                             t!("create_product_form_action_update")
@@ -1583,7 +1592,7 @@ mod tests {
         let mut filled_form = CreateProductForm::new();
         filled_form.fill_from_product(&product);
 
-        assert!(filled_form.create_product_type == ProductType::Biological);
+        assert_eq!(filled_form.create_product_type, ProductType::Biological);
         // The product is updated, not created.
         assert_eq!(filled_form.update_product_id, Some(42));
         assert_eq!(
@@ -1650,7 +1659,7 @@ mod tests {
         form.reset_form();
 
         // The product type is kept, the fields are cleared.
-        assert!(form.create_product_type == ProductType::Biological);
+        assert_eq!(form.create_product_type, ProductType::Biological);
         assert_eq!(form.create_product_specificity, "");
         assert!(form.create_product_temperature.abs() < f64::EPSILON);
         assert!(!form.create_product_restricted);

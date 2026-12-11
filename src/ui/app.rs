@@ -702,6 +702,9 @@ impl eframe::App for App {
                     get_permissions(&Arc::clone(&self.permissions));
                 }
                 Action::ExportProducts => todo!(),
+                Action::ResetSearchFilters => {
+                    self.search_form.reset_filters();
+                }
                 Action::CreateProduct(product) | Action::UpdateProduct(product) => {
                     save_product(
                         &product,

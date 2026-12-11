@@ -33,6 +33,7 @@ pub enum Action {
     ExportStorages,
     CreateProduct(Box<chimitheque_types::product::Product>),
     UpdateProduct(Box<chimitheque_types::product::Product>),
+    ResetSearchFilters,
 }
 
 /// Application state.

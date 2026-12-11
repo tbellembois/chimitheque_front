@@ -41,7 +41,7 @@ pub struct Permission {
     pub granted: bool,
 }
 
-#[derive(Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum ProductType {
     Chemical,
     Biological,
