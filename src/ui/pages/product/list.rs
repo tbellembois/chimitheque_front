@@ -42,6 +42,11 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
                     )
                     .clicked()
                 {
+                    // The form holds a product to update: start a new one.
+                    if app.create_product_form.update_product_id.is_some() {
+                        app.create_product_form.reset_form();
+                        app.create_product_form.update_product_id = None;
+                    }
                     app.state.active_page = Page::ProductCreate;
                 }
 

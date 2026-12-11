@@ -6,6 +6,7 @@ use elegance::{Badge, BadgeTone, Button, Card, Theme};
 use rust_i18n::t;
 
 use crate::ui::app::App;
+use crate::ui::state::Page;
 use crate::utils::first_char;
 
 pub fn render_product_label(
@@ -57,22 +58,22 @@ pub fn render_product_label(
                 }
 
                 // Product empirical formula label.
-                if let Some(empirical_formula) = product.empirical_formula {
+                if let Some(empirical_formula) = &product.empirical_formula {
                     grid_field(
                         ui,
                         &t!("product_card_empirical_formula"),
-                        empirical_formula.empirical_formula_label,
+                        empirical_formula.empirical_formula_label.clone(),
                     );
                 } else {
                     ui.label("");
                 }
 
                 // Product cas number label.
-                if let Some(cas_number) = product.cas_number {
+                if let Some(cas_number) = &product.cas_number {
                     grid_field(
                         ui,
                         &t!("product_card_cas_number"),
-                        cas_number.cas_number_label,
+                        cas_number.cas_number_label.clone(),
                     );
                 } else {
                     ui.label("");
@@ -92,10 +93,10 @@ pub fn render_product_label(
                     ui.label("");
                 }
 
-                if let Some(product_sl) = product.product_sl
+                if let Some(product_sl) = &product.product_sl
                     && !product_sl.is_empty()
                 {
-                    ui.add(Badge::new(product_sl, BadgeTone::Neutral));
+                    ui.add(Badge::new(product_sl.as_str(), BadgeTone::Neutral));
                 } else {
                     ui.label("");
                 }
@@ -152,8 +153,9 @@ pub fn render_product_label(
 
                     if app.has_permission(
                         &chimitheque_types::permission::ProtectedItem::Products,
-                        None,
-                        &ehttp::Method::POST,
+                        // Checked on the backend with `PUT /f/products/{id}`.
+                        product.product_id,
+                        &ehttp::Method::PUT,
                         &app.permissions.clone(),
                     ) && ui
                         .add(Button::icon_text(
@@ -167,7 +169,8 @@ pub fn render_product_label(
                         ))
                         .clicked()
                     {
-                        todo!()
+                        app.create_product_form.fill_from_product(&product);
+                        app.state.active_page = Page::ProductUpdate;
                     }
 
                     // Anyone who reads the products may bookmark one.

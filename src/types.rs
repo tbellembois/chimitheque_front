@@ -20,6 +20,8 @@ pub type SharedPerson = Arc<Mutex<Option<Person>>>;
 pub type SharedPermissionList = Arc<Mutex<Vec<Permission>>>;
 pub type SharedPersonAndCountList = Arc<Mutex<Option<(Vec<Person>, u64)>>>;
 pub type SharedVersionInfo = Arc<Mutex<Option<VersionInfo>>>;
+/// Id of the last created or updated product, set when the backend saved it.
+pub type SharedProductId = Arc<Mutex<Option<u64>>>;
 
 #[derive(Clone, PartialEq, Default)]
 pub enum PermissionStatus {

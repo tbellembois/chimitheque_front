@@ -20,7 +20,11 @@ pub fn get_permissions(maybe_permissions: &SharedPermissionList) {
             if permission.status == PermissionStatus::ToRetrieve {
                 permission.status = PermissionStatus::InProgress;
 
-                let mut url = format!("{}/back/f", crate::config::BASE_URL.as_str());
+                let mut url = format!(
+                    "{}{}f",
+                    crate::config::BACKEND_BASE_URL.as_str(),
+                    crate::config::BACKEND_PATH.as_str()
+                );
                 url.push_str(format!("/{}", permission.item).as_str());
 
                 if let Some(entity) = permission.entity {

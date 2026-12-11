@@ -188,6 +188,7 @@ person_entities: "entities"
 person_managed_entities: "manager of"
 
 create_product_form_action_create: "create product"
+create_product_form_action_update: "update product"
 create_product_form_action_cancel: "cancel"
 create_product_form_product_type_chemical: "chemical"
 create_product_form_product_type_biological: "biological"

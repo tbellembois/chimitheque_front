@@ -81,6 +81,9 @@ pub struct CreateProductForm {
     /// Supplier whose references the supplier references select lists.
     pub create_product_supplier_refs_supplier_id: Option<u64>,
 
+    /// Id of the product to update, `None` to create a new product.
+    pub update_product_id: Option<u64>,
+
     /// Validation error of the `InChI` field, if any.
     pub inchi_error: Option<String>,
     /// Validation error of the `InChIKey` field, if any.
@@ -132,16 +135,222 @@ impl CreateProductForm {
         self.create_product_supplier_refs_widget.selected_layout = layout;
     }
 
-    /// Clears all the fields of the form, keeping the selected product type.
+    /// Clears all the fields of the form, keeping the selected product type
+    /// and the product to update.
     ///
     /// The form is replaced by a new one, which also clears the state of its
     /// select2 widgets, e.g. the producer and supplier references that depend
     /// on the selected producer and supplier.
     pub fn reset_form(&mut self) {
         let product_type = std::mem::take(&mut self.create_product_type);
+        let update_product_id = self.update_product_id;
         *self = Self::new();
         self.apply_layout();
         self.create_product_type = product_type;
+        self.update_product_id = update_product_id;
+    }
+
+    /// Makes the producer reference select list the references of the
+    /// producer `producer_id` only, clearing its selection, or disables it
+    /// when no producer is selected.
+    fn set_producer_ref_producer(&mut self, producer_id: Option<u64>) {
+        self.create_product_producer_ref_producer_id = producer_id;
+        let widget = &mut self.create_product_producer_ref_widget;
+        widget.clear_selected_items();
+        if let Ok(mut suggestions) = widget.suggestions.lock() {
+            *suggestions = None;
+        }
+        widget.configuration.disabled = producer_id.is_none();
+        widget.validate_new_item = producer_id.map(|producer_id| {
+            Arc::new(move |s: &str| validators::producerref::validate(producer_id, s))
+                as ValidateNewItemFn
+        });
+        widget.load_suggestions = Arc::new(move |shared_suggestions, limit, offset, query| {
+            crate::api::producerref::load_suggestions(
+                producer_id,
+                shared_suggestions,
+                limit,
+                offset,
+                query,
+            );
+        });
+    }
+
+    /// Makes the supplier references select list the references of the
+    /// supplier `supplier_id` only, clearing its selection, or disables it
+    /// when no supplier is selected.
+    fn set_supplier_refs_supplier(&mut self, supplier_id: Option<u64>) {
+        self.create_product_supplier_refs_supplier_id = supplier_id;
+        let widget = &mut self.create_product_supplier_refs_widget;
+        widget.clear_selected_items();
+        if let Ok(mut suggestions) = widget.suggestions.lock() {
+            *suggestions = None;
+        }
+        widget.configuration.disabled = supplier_id.is_none();
+        widget.validate_new_item = supplier_id.map(|supplier_id| {
+            Arc::new(move |s: &str| validators::supplierref::validate(supplier_id, s))
+                as ValidateNewItemFn
+        });
+        widget.load_suggestions = Arc::new(move |shared_suggestions, limit, offset, query| {
+            crate::api::supplierref::load_suggestions(
+                supplier_id,
+                shared_suggestions,
+                limit,
+                offset,
+                query,
+            );
+        });
+    }
+
+    /// Fills in the form with the fields of `product`, to update it.
+    ///
+    /// The form is cleared first. A `None` field leaves its widget empty.
+    pub fn fill_from_product(&mut self, product: &Product) {
+        *self = Self::new();
+        self.apply_layout();
+
+        self.update_product_id = product.product_id;
+
+        let text = |value: &Option<String>| value.clone().unwrap_or_default();
+        let item = |id: Option<u64>, label: &str| SelectItem {
+            id,
+            label: label.to_string(),
+        };
+
+        self.create_product_type = match product.product_type {
+            chimitheque_types::producttype::ProductType::Chem => ProductType::Chemical,
+            chimitheque_types::producttype::ProductType::Bio => ProductType::Biological,
+            chimitheque_types::producttype::ProductType::Cons => ProductType::Consumable,
+        };
+
+        self.create_product_inchi = text(&product.product_inchi);
+        self.create_product_inchikey = text(&product.product_inchikey);
+        self.create_product_smiles = text(&product.product_canonical_smiles);
+        self.create_product_specificity = text(&product.product_specificity);
+        self.create_product_msds_link = text(&product.product_msds);
+        self.create_product_restricted = product.product_restricted;
+        self.create_product_radioactive = product.product_radioactive;
+        self.create_product_3d_formula_link = text(&product.product_threed_formula);
+        self.create_product_disposal_comment = text(&product.product_disposal_comment);
+        self.create_product_remark = text(&product.product_remark);
+        self.create_product_molecular_weight = product.product_molecular_weight.unwrap_or_default();
+        self.create_product_temperature = product.product_temperature.unwrap_or_default();
+        self.create_product_concentration = product.product_concentration.unwrap_or_default();
+        self.create_product_producer_sheet = text(&product.product_sheet);
+        self.create_product_number_per_carton =
+            product.product_number_per_carton.unwrap_or_default();
+        self.create_product_number_per_bag = product.product_number_per_bag.unwrap_or_default();
+
+        // The molecule picture is a `data:image/...;base64,...` URL: show its
+        // bytes, which `render` encodes back into the URL.
+        self.create_product_molecule_base64_picture
+            .clone_from(&product.product_twod_formula);
+        if let Some(picture) = &product.product_twod_formula
+            && let Some((_, base64_picture)) = picture.split_once(',')
+        {
+            match general_purpose::STANDARD.decode(base64_picture) {
+                Ok(bytes) => match self.create_product_molecule_picture.lock() {
+                    Ok(mut data) => *data = Some(bytes),
+                    Err(e) => elog!(error, e.to_string()),
+                },
+                Err(e) => elog!(error, e.to_string()),
+            }
+        }
+
+        self.create_product_name_widget.selected =
+            vec![item(product.name.name_id, &product.name.name_label)];
+        if let Some(value) = &product.empirical_formula {
+            self.create_product_empirical_formula_widget.selected = vec![item(
+                value.empirical_formula_id,
+                &value.empirical_formula_label,
+            )];
+        }
+        if let Some(value) = &product.linear_formula {
+            self.create_product_linear_formula_widget.selected =
+                vec![item(value.linear_formula_id, &value.linear_formula_label)];
+        }
+        if let Some(value) = &product.physical_state {
+            self.create_product_physical_state_widget.selected =
+                vec![item(value.physical_state_id, &value.physical_state_label)];
+        }
+        if let Some(value) = &product.signal_word {
+            self.create_product_signal_word_widget.selected =
+                vec![item(value.signal_word_id, &value.signal_word_label)];
+        }
+        if let Some(value) = &product.cas_number {
+            self.create_product_cas_number_widget.selected =
+                vec![item(value.cas_number_id, &value.cas_number_label)];
+        }
+        if let Some(value) = &product.ce_number {
+            self.create_product_ce_number_widget.selected =
+                vec![item(value.ce_number_id, &value.ce_number_label)];
+        }
+        if let Some(value) = &product.category {
+            self.create_product_category_widget.selected =
+                vec![item(value.category_id, &value.category_label)];
+        }
+        if let Some(value) = &product.unit_temperature {
+            self.create_product_unit_temperature_widget.selected =
+                vec![item(value.unit_id, &value.unit_label)];
+        }
+        if let Some(value) = &product.unit_molecular_weight {
+            self.create_product_unit_molecular_weight_widget.selected =
+                vec![item(value.unit_id, &value.unit_label)];
+        }
+        if let Some(value) = &product.unit_concentration {
+            self.create_product_unit_concentration_widget.selected =
+                vec![item(value.unit_id, &value.unit_label)];
+        }
+
+        self.create_product_class_of_compound_widget.selected =
+            items(product.classes_of_compound.as_ref(), |value| {
+                item(value.class_of_compound_id, &value.class_of_compound_label)
+            });
+        self.create_product_synonym_widget.selected = items(product.synonyms.as_ref(), |value| {
+            item(value.name_id, &value.name_label)
+        });
+        self.create_product_symbol_widget.selected = items(product.symbols.as_ref(), |value| {
+            item(value.symbol_id, &value.symbol_label)
+        });
+        self.create_product_hazard_statement_widget.selected =
+            items(product.hazard_statements.as_ref(), |value| {
+                item(value.hazard_statement_id, &value.hazard_statement_label)
+            });
+        self.create_product_precautionary_statement_widget.selected =
+            items(product.precautionary_statements.as_ref(), |value| {
+                item(
+                    value.precautionary_statement_id,
+                    &value.precautionary_statement_label,
+                )
+            });
+        self.create_product_tag_widget.selected = items(product.tags.as_ref(), |value| {
+            item(value.tag_id, &value.tag_label)
+        });
+
+        // The references are selected after their producer and supplier, as
+        // selecting these clears the references.
+        if let Some(producer_ref) = &product.producer_ref {
+            let producer = &producer_ref.producer;
+            self.create_product_producer_widget.selected =
+                vec![item(producer.producer_id, &producer.producer_label)];
+            self.set_producer_ref_producer(producer.producer_id);
+            self.create_product_producer_ref_widget.selected = vec![item(
+                producer_ref.producer_ref_id,
+                &producer_ref.producer_ref_label,
+            )];
+        }
+        if let Some(supplier_refs) = &product.supplier_refs
+            && let Some(first_supplier_ref) = supplier_refs.first()
+        {
+            let supplier = &first_supplier_ref.supplier;
+            self.create_product_supplier_widget.selected =
+                vec![item(supplier.supplier_id, &supplier.supplier_label)];
+            self.set_supplier_refs_supplier(supplier.supplier_id);
+            self.create_product_supplier_refs_widget.selected = supplier_refs
+                .iter()
+                .map(|value| item(value.supplier_ref_id, &value.supplier_ref_label))
+                .collect();
+        }
     }
 
     /// Builds the product to create from the fields of the form.
@@ -183,6 +392,7 @@ impl CreateProductForm {
             .unwrap_or_default();
 
         Product {
+            product_id: self.update_product_id,
             product_type: match self.create_product_type {
                 // The form starts on chemical products and has no "all" type.
                 ProductType::Chemical | ProductType::All => {
@@ -681,6 +891,8 @@ impl CreateProductForm {
             create_product_producer_ref_producer_id: None,
             create_product_supplier_refs_supplier_id: None,
 
+            update_product_id: None,
+
             inchi_error: None,
             inchikey_error: None,
             smiles_error: None,
@@ -1072,35 +1284,7 @@ impl CreateProductForm {
                                             if producer_id
                                                 != self.create_product_producer_ref_producer_id
                                             {
-                                                // The producer changed: list its references only.
-                                                self.create_product_producer_ref_producer_id =
-                                                    producer_id;
-                                                let widget =
-                                                    &mut self.create_product_producer_ref_widget;
-                                                widget.clear_selected_items();
-                                                if let Ok(mut suggestions) =
-                                                    widget.suggestions.lock()
-                                                {
-                                                    *suggestions = None;
-                                                }
-                                                widget.configuration.disabled =
-                                                    producer_id.is_none();
-                                                widget.validate_new_item = producer_id.map(|producer_id| {
-                                                    Arc::new(move |s: &str| {
-                                                        validators::producerref::validate(producer_id, s)
-                                                    }) as ValidateNewItemFn
-                                                });
-                                                widget.load_suggestions = Arc::new(
-                                                    move |shared_suggestions, limit, offset, query| {
-                                                        crate::api::producerref::load_suggestions(
-                                                            producer_id,
-                                                            shared_suggestions,
-                                                            limit,
-                                                            offset,
-                                                            query,
-                                                        );
-                                                    },
-                                                );
+                                                self.set_producer_ref_producer(producer_id);
                                             }
                                             egui::Frame::group(ui.style())
                                                 .stroke(egui::Stroke::NONE)
@@ -1142,35 +1326,7 @@ impl CreateProductForm {
                                             if supplier_id
                                                 != self.create_product_supplier_refs_supplier_id
                                             {
-                                                // The supplier changed: list its references only.
-                                                self.create_product_supplier_refs_supplier_id =
-                                                    supplier_id;
-                                                let widget =
-                                                    &mut self.create_product_supplier_refs_widget;
-                                                widget.clear_selected_items();
-                                                if let Ok(mut suggestions) =
-                                                    widget.suggestions.lock()
-                                                {
-                                                    *suggestions = None;
-                                                }
-                                                widget.configuration.disabled =
-                                                    supplier_id.is_none();
-                                                widget.validate_new_item = supplier_id.map(|supplier_id| {
-                                                    Arc::new(move |s: &str| {
-                                                        validators::supplierref::validate(supplier_id, s)
-                                                    }) as ValidateNewItemFn
-                                                });
-                                                widget.load_suggestions = Arc::new(
-                                                    move |shared_suggestions, limit, offset, query| {
-                                                        crate::api::supplierref::load_suggestions(
-                                                            supplier_id,
-                                                            shared_suggestions,
-                                                            limit,
-                                                            offset,
-                                                            query,
-                                                        );
-                                                    },
-                                                );
+                                                self.set_supplier_refs_supplier(supplier_id);
                                             }
                                             self.create_product_supplier_refs_widget
                                                 .configuration
@@ -1270,13 +1426,25 @@ impl CreateProductForm {
                                         ui.add(Button::icon_text(first_char(&icons::MAGIC_WAND), t!("create_product_form_action_cancel").to_string()).size(ButtonSize::Large).accent(elegance::Accent::Red))
                                         .clicked();
 
-                                        if ui.add(Button::icon_text(first_char(&icons::ERASER), t!("create_product_form_action_create").to_string()).size(ButtonSize::Large))
+                                        let save_label = if self.update_product_id.is_some() {
+                                            t!("create_product_form_action_update")
+                                        } else {
+                                            t!("create_product_form_action_create")
+                                        };
+                                        if ui.add(Button::icon_text(first_char(&icons::ERASER), save_label.to_string()).size(ButtonSize::Large))
                                         .clicked()
                                         {
                                             match validators::product::validate(self.to_product()) {
                                                 Ok(product) => {
                                                     self.product_error = None;
-                                                    application_state.action.push_back(Action::CreateProduct(Box::new(product)));
+                                                    let product = Box::new(product);
+                                                    application_state.action.push_back(
+                                                        if self.update_product_id.is_some() {
+                                                            Action::UpdateProduct(product)
+                                                        } else {
+                                                            Action::CreateProduct(product)
+                                                        },
+                                                    );
                                                 }
                                                 Err(error) => self.product_error = Some(error),
                                             }
@@ -1324,6 +1492,12 @@ fn filled_frame<R>(
 /// none is selected.
 fn selected_items<T>(widget: &EguiSelect2, item: impl Fn(&SelectItem) -> T) -> Option<Vec<T>> {
     (!widget.selected.is_empty()).then(|| widget.selected.iter().map(item).collect())
+}
+
+/// The select2 items of a list field of a product, built with `item`, or no
+/// item when the field is `None`.
+fn items<T>(values: Option<&Vec<T>>, item: impl Fn(&T) -> SelectItem) -> Vec<SelectItem> {
+    values.into_iter().flatten().map(item).collect()
 }
 
 /// Shows a validation error as a red badge, for the text fields and the
@@ -1388,6 +1562,72 @@ mod tests {
         // The product passes the validation of the backend.
         product.sanitize_and_validate().unwrap();
         assert_eq!(product.name.name_label, "BOVINE SERUM ALBUMIN");
+    }
+
+    #[test]
+    fn test_fill_from_product() {
+        let mut form = CreateProductForm::new();
+        form.create_product_type = ProductType::Biological;
+        form.create_product_name_widget.selected = vec![item(Some(5), "bovine serum albumin")];
+        form.create_product_tag_widget.selected = vec![item(Some(3), "fridge")];
+        form.create_product_producer_widget.selected = vec![item(Some(1), "Acros Organics")];
+        form.create_product_producer_ref_widget.selected = vec![item(Some(2), "ETOH-99")];
+        form.create_product_supplier_widget.selected = vec![item(Some(7), "Sigma")];
+        form.create_product_supplier_refs_widget.selected =
+            vec![item(Some(8), "S-1"), item(Some(9), "S-2")];
+        form.create_product_temperature = -20.0;
+        form.create_product_specificity = "pure".to_string();
+        let mut product = form.to_product();
+        product.product_id = Some(42);
+
+        let mut filled_form = CreateProductForm::new();
+        filled_form.fill_from_product(&product);
+
+        assert!(filled_form.create_product_type == ProductType::Biological);
+        // The product is updated, not created.
+        assert_eq!(filled_form.update_product_id, Some(42));
+        assert_eq!(
+            filled_form.create_product_name_widget.selected,
+            vec![item(Some(5), "bovine serum albumin")]
+        );
+        assert_eq!(
+            filled_form.create_product_tag_widget.selected,
+            vec![item(Some(3), "fridge")]
+        );
+        assert_eq!(filled_form.create_product_specificity, "pure");
+        // The references are kept, and their select lists the references of
+        // their producer and supplier.
+        assert_eq!(
+            filled_form.create_product_producer_ref_widget.selected,
+            vec![item(Some(2), "ETOH-99")]
+        );
+        assert_eq!(filled_form.create_product_producer_ref_producer_id, Some(1));
+        assert!(
+            !filled_form
+                .create_product_producer_ref_widget
+                .configuration
+                .disabled
+        );
+        assert_eq!(
+            filled_form.create_product_supplier_widget.selected,
+            vec![item(Some(7), "Sigma")]
+        );
+        assert_eq!(
+            filled_form
+                .create_product_supplier_refs_widget
+                .selected
+                .len(),
+            2
+        );
+        assert_eq!(
+            filled_form.create_product_supplier_refs_supplier_id,
+            Some(7)
+        );
+        // Filling in the form back gives the same product.
+        assert_eq!(
+            serde_json::to_value(filled_form.to_product()).unwrap(),
+            serde_json::to_value(&product).unwrap()
+        );
     }
 
     #[test]

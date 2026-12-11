@@ -43,6 +43,9 @@ pub struct SearchForm {
     pub search_product_borrowed: bool,
     pub search_product_type: ProductType,
     pub search_product_type_index: usize,
+    /// Id of the only product to show, set after a product is created or
+    /// updated; cleared by a new search.
+    pub search_product_id: Option<u64>,
 }
 
 impl SearchForm {
@@ -225,6 +228,7 @@ impl SearchForm {
             search_product_borrowed: Default::default(),
             search_product_type: ProductType::default(),
             search_product_type_index: 0,
+            search_product_id: None,
         }
     }
 
@@ -523,6 +527,7 @@ impl SearchForm {
                                 .clicked()
                             {
                                 self.search_offset = 0;
+                                self.search_product_id = None;
                                 application_state
                                     .action
                                     .push_back(Action::GetProducts(false));
@@ -549,6 +554,7 @@ impl SearchForm {
                             {
                                 self.search_offset = 0;
 
+                                self.search_product_id = None;
                                 self.search_product_type = ProductType::default();
                                 self.search_part_of_name = String::new();
                                 self.search_name_widget.clear_selected_items();

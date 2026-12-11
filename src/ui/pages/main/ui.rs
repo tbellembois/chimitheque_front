@@ -337,7 +337,9 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
             Page::PeopleList => {
                 person::list::update(app, ui, frame);
             }
-            Page::ProductCreate => {
+            // The form was filled in with the product to update when its edit
+            // button was clicked.
+            Page::ProductCreate | Page::ProductUpdate => {
                 let state = &mut app.state;
                 app.create_product_form.render(ui, state);
             }

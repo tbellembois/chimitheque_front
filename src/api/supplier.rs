@@ -4,8 +4,9 @@ use egui_select2::select2::{SelectItem, SelectItems, SharedSelect2Items};
 
 fn build_request(request_filter: &RequestFilter) -> ehttp::Request {
     ehttp::Request::get(format!(
-        "{}/back/products/suppliers{request_filter}",
-        crate::config::BASE_URL.as_str(),
+        "{}{}products/suppliers{request_filter}",
+        crate::config::BACKEND_BASE_URL.as_str(),
+        crate::config::BACKEND_PATH.as_str(),
     ))
     .with_headers(ehttp::Headers::new(&[
         (

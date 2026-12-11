@@ -5,8 +5,9 @@ use wasm_rs_shared_channel::spsc::Sender;
 
 fn build_request(request_filter: &RequestFilter) -> ehttp::Request {
     ehttp::Request::get(format!(
-        "{}/back/entities{request_filter}",
-        crate::config::BASE_URL.as_str(),
+        "{}{}entities{request_filter}",
+        crate::config::BACKEND_BASE_URL.as_str(),
+        crate::config::BACKEND_PATH.as_str(),
     ))
     .with_headers(ehttp::Headers::new(&[
         (

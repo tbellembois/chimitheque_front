@@ -4,8 +4,9 @@ use wasm_rs_shared_channel::spsc::Sender;
 
 fn build_request(name: &String) -> ehttp::Request {
     ehttp::Request::get(format!(
-        "{}/back/products/pubchemgetproductbyname/{name}",
-        crate::config::BASE_URL.as_str(),
+        "{}{}products/pubchemgetproductbyname/{name}",
+        crate::config::BACKEND_BASE_URL.as_str(),
+        crate::config::BACKEND_PATH.as_str(),
     ))
     .with_headers(ehttp::Headers::new(&[
         (

@@ -4,8 +4,9 @@ use wasm_rs_shared_channel::spsc::Sender;
 
 pub fn get_version_info(shared_maybe_version_info: SharedVersionInfo, channel_sender: Sender<i32>) {
     let request = ehttp::Request::get(format!(
-        "{}/back/versioninfo",
-        crate::config::BASE_URL.as_str()
+        "{}{}versioninfo",
+        crate::config::BACKEND_BASE_URL.as_str(),
+        crate::config::BACKEND_PATH.as_str()
     ))
     .with_headers(ehttp::Headers::new(&[
         (

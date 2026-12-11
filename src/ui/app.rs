@@ -3,7 +3,7 @@ use crate::api::connecteduser::get_connected_user;
 use crate::api::entity::get_entities;
 use crate::api::people::get_people;
 use crate::api::permission::get_permissions;
-use crate::api::product::{create_product, get_products};
+use crate::api::product::{get_products, save_product};
 use crate::api::pubchemproduct::get_pubchem_product;
 use crate::api::pubchemsearch::get_pubchem_autocomplete;
 use crate::api::storage::{export_storages, get_storages};
@@ -25,7 +25,7 @@ use crate::ui::domain_state::{
 use crate::ui::forms::createproduct::CreateProductForm;
 use crate::ui::forms::search::SearchForm;
 use crate::ui::pages::main;
-use crate::ui::state::Action;
+use crate::ui::state::{Action, Page};
 use crate::{atomic, elog};
 use chimitheque_types::entity::Entity;
 use chimitheque_types::permission::ProtectedItem;
@@ -300,6 +300,7 @@ impl App {
             .collect();
 
         let mut filter = RequestFilter {
+            id: self.search_form.search_product_id,
             offset: Some(self.search_form.search_offset),
             limit: Some(self.search_form.search_limit),
             borrowing: self.search_form.search_product_borrowed,
@@ -603,6 +604,25 @@ impl eframe::App for App {
             ctx.request_repaint();
         }
 
+        // Once a product is created or updated, show it alone in the product
+        // list, and clear the form for the next product.
+        let saved_product_id = match self.product_state.saved_product_id.lock() {
+            Ok(mut saved_product_id) => saved_product_id.take(),
+            Err(e) => {
+                elog!(error, e.to_string());
+                None
+            }
+        };
+        if let Some(product_id) = saved_product_id {
+            self.create_product_form.reset_form();
+            self.create_product_form.update_product_id = None;
+
+            self.search_form.search_offset = 0;
+            self.search_form.search_product_id = Some(product_id);
+            self.state.action.push_back(Action::GetProducts(false));
+            self.state.active_page = Page::ProductList;
+        }
+
         // Handle actions.
         while let Some(action) = self.state.action.pop_front() {
             match action {
@@ -682,8 +702,12 @@ impl eframe::App for App {
                     get_permissions(&Arc::clone(&self.permissions));
                 }
                 Action::ExportProducts => todo!(),
-                Action::CreateProduct(product) => {
-                    create_product(&product, self.sender());
+                Action::CreateProduct(product) | Action::UpdateProduct(product) => {
+                    save_product(
+                        &product,
+                        Arc::clone(&self.product_state.saved_product_id),
+                        self.sender(),
+                    );
                 }
                 Action::ExportStorages => {
                     let request_filter = self.build_storages_filter();

@@ -1,6 +1,6 @@
 use crate::types::{
     GenericOrder, ProductsOrderBy, SharedEntityAndCountList, SharedPersonAndCountList,
-    SharedProductAndCountList, SharedPubchemAutocomplete, SharedPubchemProduct,
+    SharedProductAndCountList, SharedProductId, SharedPubchemAutocomplete, SharedPubchemProduct,
     SharedStorageAndCountList, SharedStoreLocationAndCountList, SharedString, StoragesOrderBy,
     StoreLocationsOrderBy,
 };
@@ -13,6 +13,9 @@ pub struct ProductState {
     pub products_order: GenericOrder,
     pub product_cards_shown: Vec<u64>,
     pub product_cards_actions_shown: Vec<u64>,
+    /// Id of the product the backend just created or updated, taken by the
+    /// application to show this product only in the product list.
+    pub saved_product_id: SharedProductId,
 }
 
 /// State for the storage list page.

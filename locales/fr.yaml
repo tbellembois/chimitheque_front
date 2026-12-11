@@ -187,6 +187,7 @@ person_entities: "entités"
 person_managed_entities: "gestionnaire de"
 
 create_product_form_action_create: "créer produit"
+create_product_form_action_update: "mettre à jour produit"
 create_product_form_action_cancel: "annuler"
 create_product_form_product_type_chemical: "chimique"
 create_product_form_product_type_biological: "biologique"

@@ -9,6 +9,7 @@ pub enum Page {
     #[default]
     ProductList,
     ProductCreate,
+    ProductUpdate,
     StorageList,
     StorelocationList,
     EntityList,
@@ -31,6 +32,7 @@ pub enum Action {
     ExportProducts,
     ExportStorages,
     CreateProduct(Box<chimitheque_types::product::Product>),
+    UpdateProduct(Box<chimitheque_types::product::Product>),
 }
 
 /// Application state.

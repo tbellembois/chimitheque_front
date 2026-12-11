@@ -1,11 +1,16 @@
-use crate::{elog, keycloak::get_token, types::SharedProductAndCountList};
+use crate::{
+    elog,
+    keycloak::get_token,
+    types::{SharedProductAndCountList, SharedProductId},
+};
 use chimitheque_types::{product::Product, requestfilter::RequestFilter};
 use wasm_rs_shared_channel::spsc::Sender;
 
 fn build_request(request_filter: &RequestFilter) -> ehttp::Request {
     ehttp::Request::get(format!(
-        "{}/back/products{request_filter}",
-        crate::config::BASE_URL.as_str(),
+        "{}{}products{request_filter}",
+        crate::config::BACKEND_BASE_URL.as_str(),
+        crate::config::BACKEND_PATH.as_str(),
     ))
     .with_headers(ehttp::Headers::new(&[
         (
@@ -16,10 +21,32 @@ fn build_request(request_filter: &RequestFilter) -> ehttp::Request {
     ]))
 }
 
-/// Sends `product` to the backend to create it, and logs the id of the
-/// created product.
-pub fn create_product(product: &Product, channel_sender: Sender<i32>) {
+/// Sends `product` to the backend to create it, or to update it when it has
+/// an id, and sets `shared_saved_product_id` to the id of the saved product.
+pub fn save_product(
+    product: &Product,
+    shared_saved_product_id: SharedProductId,
+    channel_sender: Sender<i32>,
+) {
     let product_name = product.name.name_label.clone();
+    let (verb, url) = match product.product_id {
+        Some(product_id) => (
+            "updating",
+            format!(
+                "{}{}products/{product_id}",
+                crate::config::BACKEND_BASE_URL.as_str(),
+                crate::config::BACKEND_PATH.as_str(),
+            ),
+        ),
+        None => (
+            "creating",
+            format!(
+                "{}{}products",
+                crate::config::BACKEND_BASE_URL.as_str(),
+                crate::config::BACKEND_PATH.as_str(),
+            ),
+        ),
+    };
 
     let body = match serde_json::to_vec(product) {
         Ok(body) => body,
@@ -29,21 +56,23 @@ pub fn create_product(product: &Product, channel_sender: Sender<i32>) {
         }
     };
 
-    let request = ehttp::Request::post(
-        format!("{}/back/products", crate::config::BASE_URL.as_str()),
-        body,
-    )
-    .with_headers(ehttp::Headers::new(&[
+    let headers = ehttp::Headers::new(&[
         (
             "Authorization",
             format!("Bearer {}", get_token().unwrap_or_default()).as_str(),
         ),
         ("Content-Type", "application/json; charset=UTF-8;"),
-    ]));
+    ]);
+    let request = if product.product_id.is_some() {
+        ehttp::Request::put(url, body)
+    } else {
+        ehttp::Request::post(url, body)
+    }
+    .with_headers(headers);
 
     let _ = channel_sender.send(&1_i32);
 
-    elog!(info, format!("creating product {product_name}"));
+    elog!(info, format!("{verb} product {product_name}"));
 
     ehttp::fetch(request, move |mayerr_response| {
         match mayerr_response {
@@ -51,8 +80,13 @@ pub fn create_product(product: &Product, channel_sender: Sender<i32>) {
                 Ok(product_id) => {
                     elog!(
                         info,
-                        format!("product {product_name} created (id: {product_id})")
+                        format!("product {product_name} saved (id: {product_id})")
                     );
+
+                    match shared_saved_product_id.lock() {
+                        Ok(mut saved_product_id) => *saved_product_id = Some(product_id),
+                        Err(e) => elog!(error, format!("{e}")),
+                    }
                 }
                 Err(e) => {
                     elog!(error, format!("{e}"));
@@ -65,10 +99,7 @@ pub fn create_product(product: &Product, channel_sender: Sender<i32>) {
 
         let _ = channel_sender.send(&(-1_i32));
 
-        elog!(
-            info,
-            format!("creating product {product_name} \u{E06C} done")
-        );
+        elog!(info, format!("{verb} product {product_name} \u{E06C} done"));
     });
 }
 

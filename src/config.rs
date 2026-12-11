@@ -1,10 +1,15 @@
-use crate::keycloak::get_base_url;
+use crate::keycloak::get_backend_base_url;
+use crate::keycloak::get_backend_path;
 use std::sync::LazyLock;
 use std::sync::OnceLock;
 
 /// The backend base URL, read once from `window.chimitheque_base_url` at startup.
-/// Falls back to `"https://localhost:8443"` if the JS global is not set.
-pub static BASE_URL: LazyLock<String> = LazyLock::new(get_base_url);
+/// Falls back to `"http://127.0.0.1:8083"` if the JS global is not set.
+pub static BACKEND_BASE_URL: LazyLock<String> = LazyLock::new(get_backend_base_url);
+
+/// The backend path, read once from `window.chimitheque_backend_path` at startup.
+/// Must end with a `/`. Falls back to `"/"` if the JS global is not set.
+pub static BACKEND_PATH: LazyLock<String> = LazyLock::new(get_backend_path);
 
 // Values taken from the egui theme at startup.
 pub static HOVERED_BG_COLOR: OnceLock<egui::Color32> = OnceLock::new();

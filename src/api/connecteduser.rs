@@ -4,8 +4,9 @@ use wasm_rs_shared_channel::spsc::Sender;
 
 pub fn get_connected_user(shared_maybe_person: SharedPerson, channel_sender: Sender<i32>) {
     let request = ehttp::Request::get(format!(
-        "{}/back/connecteduser",
-        crate::config::BASE_URL.as_str()
+        "{}{}connecteduser",
+        crate::config::BACKEND_BASE_URL.as_str(),
+        crate::config::BACKEND_PATH.as_str()
     ))
     .with_headers(ehttp::Headers::new(&[
         (

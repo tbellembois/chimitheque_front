@@ -12,15 +12,26 @@ pub fn get_token() -> Option<String> {
     token.as_string()
 }
 
-pub fn get_base_url() -> String {
+pub fn get_backend_base_url() -> String {
     let Some(window) = window() else {
-        return "https://localhost:8443".to_string();
+        return "http://127.0.0.1:8083".to_string();
     };
 
-    let value = js_sys::Reflect::get(&window, &JsValue::from_str("chimitheque_base_url"))
+    let value = js_sys::Reflect::get(&window, &JsValue::from_str("chimitheque_backend_base_url"))
         .unwrap_or_default();
 
     value
         .as_string()
-        .unwrap_or_else(|| "https://localhost:8443".to_string())
+        .unwrap_or_else(|| "http://127.0.0.1:8083".to_string())
+}
+
+pub fn get_backend_path() -> String {
+    let Some(window) = window() else {
+        return "/".to_string();
+    };
+
+    let value = js_sys::Reflect::get(&window, &JsValue::from_str("chimitheque_backend_path"))
+        .unwrap_or_default();
+
+    value.as_string().unwrap_or_else(|| "/".to_string())
 }
