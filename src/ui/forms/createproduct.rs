@@ -11,16 +11,23 @@ use chimitheque_types::{
 use egui::{Color32, Response, Stroke, TextBuffer};
 use egui_phosphor_icons::icons;
 use egui_select2::select2::{Configuration, EguiSelect2, SelectItem, ValidateNewItemFn};
+use egui_taffy::{
+    TuiBuilderLogic,
+    taffy::{
+        self,
+        prelude::{flex, length, line},
+    },
+    tui,
+};
 use elegance::{Badge, BadgeTone, Button, ButtonSize, Card, Checkbox};
 use rust_i18n::t;
 use std::sync::{Arc, Mutex};
 
 use crate::{
     config::{
-        CREATE_PRODUCT_FORM_DESIRED_WIDTH, CREATE_PRODUCT_FORM_INNER_MARGIN,
-        CREATE_PRODUCT_FORM_WIDGET_HORIZONTAL_SPACING, CREATE_PRODUCT_FORM_WIDGET_VERTICAL_SPACING,
-        SELECT2_BORDER_WHEN_SELECTED_CORNER_RADIUS, SELECT2_BORDER_WHEN_SELECTED_MARGIN,
-        SELECT2_BORDER_WHEN_SELECTED_STROKE,
+        CREATE_PRODUCT_FORM_DESIRED_WIDTH, CREATE_PRODUCT_FORM_WIDGET_HORIZONTAL_SPACING,
+        CREATE_PRODUCT_FORM_WIDGET_VERTICAL_SPACING, SELECT2_BORDER_WHEN_SELECTED_CORNER_RADIUS,
+        SELECT2_BORDER_WHEN_SELECTED_MARGIN, SELECT2_BORDER_WHEN_SELECTED_STROKE,
     },
     elog,
     types::ProductType,
@@ -926,9 +933,6 @@ impl CreateProductForm {
     ) -> Response {
         // Get config values from static OnceLock variables
         let create_product_form_desired_width = CREATE_PRODUCT_FORM_DESIRED_WIDTH;
-        let create_product_form_inner_margin = CREATE_PRODUCT_FORM_INNER_MARGIN;
-        let create_product_form_widget_horizontal_spacing =
-            CREATE_PRODUCT_FORM_WIDGET_HORIZONTAL_SPACING;
         let create_product_form_widget_vertical_spacing =
             CREATE_PRODUCT_FORM_WIDGET_VERTICAL_SPACING;
 
@@ -962,21 +966,12 @@ impl CreateProductForm {
                                 // Radio buttons for selecting the product type (Chemical/Biological/Consumable)
                                 // Changing the product type clears the form.
                                 let mut product_type_changed = false;
-                                egui::Grid::new("create_product_form_product_type_grid")
-                                    .min_col_width(
-                                        (create_product_form_desired_width
-                                            - (2.0 * create_product_form_inner_margin.leftf())
-                                            - (4.0
-                                                * create_product_form_widget_horizontal_spacing))
-                                            / 3.0,
-                                    )
-                                    .num_columns(3)
-                                    .spacing([
-                                        create_product_form_widget_horizontal_spacing,
-                                        create_product_form_widget_vertical_spacing,
-                                    ])
-                                    .striped(false)
-                                    .show(ui, |ui| {
+                                // In 3 equal columns.
+                                tui(ui, ui.scope_id().with("create_product_form_product_type_grid"))
+                                    .reserve_available_width()
+                                    .style(form_grid_style(3))
+                                    .show(|tui| {
+                                        tui.ui(|ui| {
                                         product_type_changed |= ui
                                             .radio_value(
                                                 &mut self.create_product_type,
@@ -988,6 +983,8 @@ impl CreateProductForm {
                                                 ),
                                             )
                                             .changed();
+                                        });
+                                        tui.ui(|ui| {
                                         product_type_changed |= ui
                                             .radio_value(
                                                 &mut self.create_product_type,
@@ -999,6 +996,8 @@ impl CreateProductForm {
                                                 ),
                                             )
                                             .changed();
+                                        });
+                                        tui.ui(|ui| {
                                         product_type_changed |= ui
                                             .radio_value(
                                                 &mut self.create_product_type,
@@ -1010,8 +1009,7 @@ impl CreateProductForm {
                                                 ),
                                             )
                                             .changed();
-
-                                        ui.end_row();
+                                        });
                                     });
                                 if product_type_changed {
                                     self.reset_form();
@@ -1029,36 +1027,31 @@ impl CreateProductForm {
                                     self.create_product_type == ProductType::Consumable;
                                 let is_chemical_or_biological = is_chemical || is_biological;
 
-                                // Grid layout for the main form fields (2 columns)
-                                egui::Grid::new("create_product_form_grid")
-                                    .min_col_width(
-                                        (create_product_form_desired_width
-                                            - (2.0 * create_product_form_inner_margin.leftf())
-                                            - (3.0
-                                                * create_product_form_widget_horizontal_spacing))
-                                            / 2.0,
-                                    )
-                                    .num_columns(2)
-                                    .spacing([
-                                        create_product_form_widget_horizontal_spacing,
-                                        create_product_form_widget_vertical_spacing,
-                                    ])
-                                    .striped(false)
-                                    .show(ui, |ui| {
+                                // The main form fields, in 2 columns. The cells stretch to the
+                                // column width, so the widgets only fill `available_width`.
+                                // The first cell of each row starts at the first column, so a row
+                                // with one cell, or a row hidden for the product type, needs no
+                                // padding cell.
+                                tui(ui, ui.scope_id().with("create_product_form_grid"))
+                                    .reserve_available_width()
+                                    .style(form_grid_style(2))
+                                    .show(|tui| {
                                         // Tags and category (all).
-                                        self.create_product_tag_widget.configuration.min_size =
-                                            egui::vec2(ui.available_width(), 0.0);
-                                        self.create_product_tag_widget.ui(ui);
-                                        self.create_product_category_widget
-                                            .configuration
-                                            .min_size = egui::vec2(ui.available_width(), 0.0);
-                                        self.create_product_category_widget.ui(ui);
-                                        ui.end_row();
+                                        tui.style(form_grid_column(1)).ui(|ui| {
+                                            self.create_product_tag_widget.configuration.min_size =
+                                                egui::vec2(ui.available_width(), 0.0);
+                                            self.create_product_tag_widget.ui(ui);
+                                        });
+                                        tui.ui(|ui| {
+                                            self.create_product_category_widget
+                                                .configuration
+                                                .min_size = egui::vec2(ui.available_width(), 0.0);
+                                            self.create_product_category_widget.ui(ui);
+                                        });
 
                                         // Name, required, and synonyms (all).
-                                        egui::Frame::group(ui.style())
-                                            .stroke(egui::Stroke::NONE)
-                                            .show(ui, |ui| {
+                                        tui.style(form_grid_column(1)).ui(|ui| {
+                                            ui.horizontal(|ui| {
                                                 ui.label(icons::ASTERISK.regular());
                                                 self.create_product_name_widget
                                                     .configuration
@@ -1066,123 +1059,123 @@ impl CreateProductForm {
                                                     egui::vec2(ui.available_width(), 0.0);
                                                 self.create_product_name_widget.ui(ui);
                                             });
-                                        self.create_product_synonym_widget.configuration.min_size =
-                                            egui::vec2(ui.available_width(), 0.0);
-                                        self.create_product_synonym_widget.ui(ui);
-                                        ui.end_row();
+                                        });
+                                        tui.ui(|ui| {
+                                            self.create_product_synonym_widget
+                                                .configuration
+                                                .min_size = egui::vec2(ui.available_width(), 0.0);
+                                            self.create_product_synonym_widget.ui(ui);
+                                        });
 
                                         if is_chemical {
                                             // Formulas.
-                                            self.create_product_empirical_formula_widget
-                                                .configuration
-                                                .min_size = egui::vec2(ui.available_width(), 0.0);
-                                            self.create_product_empirical_formula_widget.ui(ui);
-                                            self.create_product_linear_formula_widget
-                                                .configuration
-                                                .min_size = egui::vec2(ui.available_width(), 0.0);
-                                            self.create_product_linear_formula_widget.ui(ui);
-                                            ui.end_row();
+                                            tui.style(form_grid_column(1)).ui(|ui| {
+                                                self.create_product_empirical_formula_widget
+                                                    .configuration
+                                                    .min_size = egui::vec2(ui.available_width(), 0.0);
+                                                self.create_product_empirical_formula_widget.ui(ui);
+                                            });
+                                            tui.ui(|ui| {
+                                                self.create_product_linear_formula_widget
+                                                    .configuration
+                                                    .min_size = egui::vec2(ui.available_width(), 0.0);
+                                                self.create_product_linear_formula_widget.ui(ui);
+                                            });
 
                                             // CAS and CE numbers.
-                                            self.create_product_cas_number_widget
-                                                .configuration
-                                                .min_size = egui::vec2(ui.available_width(), 0.0);
-                                            self.create_product_cas_number_widget.ui(ui);
-                                            self.create_product_ce_number_widget
-                                                .configuration
-                                                .min_size = egui::vec2(ui.available_width(), 0.0);
-                                            self.create_product_ce_number_widget.ui(ui);
-                                            ui.end_row();
+                                            tui.style(form_grid_column(1)).ui(|ui| {
+                                                self.create_product_cas_number_widget
+                                                    .configuration
+                                                    .min_size = egui::vec2(ui.available_width(), 0.0);
+                                                self.create_product_cas_number_widget.ui(ui);
+                                            });
+                                            tui.ui(|ui| {
+                                                self.create_product_ce_number_widget
+                                                    .configuration
+                                                    .min_size = egui::vec2(ui.available_width(), 0.0);
+                                                self.create_product_ce_number_widget.ui(ui);
+                                            });
 
                                             // Specificity.
-                                            filled_frame(ui, !self.create_product_specificity.is_empty(), |ui| {
-                                                ui.add(egui::TextEdit::singleline(&mut self.create_product_specificity).hint_text(t!("create_product_form_specificity")).desired_width(ui.available_width()))
+                                            tui.style(form_grid_column(1)).ui(|ui| {
+                                                filled_frame(ui, !self.create_product_specificity.is_empty(), |ui| {
+                                                    ui.add(egui::TextEdit::singleline(&mut self.create_product_specificity).hint_text(t!("create_product_form_specificity")).desired_width(ui.available_width()))
+                                                });
                                             });
-                                            ui.end_row();
 
                                             // InChI, with validation.
-                                            ui.vertical(|ui| {
-                                                    let response = filled_frame(ui, !self.create_product_inchi.is_empty(), |ui| {
-                                                        ui.add(egui::TextEdit::singleline(&mut self.create_product_inchi).hint_text(t!("create_product_form_inchi")).desired_width(ui.available_width()))
-                                                    });
-                                                    if response.inner.changed() {
-                                                        self.inchi_error = inchi::validate(&self.create_product_inchi).err();
-                                                    }
-                                                    if let Some(error) = &self.inchi_error {
-                                                        error_badge(ui, error);
-                                                    }
+                                            tui.style(form_grid_column(1)).ui(|ui| {
+                                                let response = filled_frame(ui, !self.create_product_inchi.is_empty(), |ui| {
+                                                    ui.add(egui::TextEdit::singleline(&mut self.create_product_inchi).hint_text(t!("create_product_form_inchi")).desired_width(ui.available_width()))
                                                 });
+                                                if response.inner.changed() {
+                                                    self.inchi_error = inchi::validate(&self.create_product_inchi).err();
+                                                }
+                                                if let Some(error) = &self.inchi_error {
+                                                    error_badge(ui, error);
+                                                }
+                                            });
 
                                             // InChIKey, with validation.
-                                            ui.vertical(|ui| {
-                                                    let response = filled_frame(ui, !self.create_product_inchikey.is_empty(), |ui| {
-                                                        ui.add(egui::TextEdit::singleline(&mut self.create_product_inchikey).hint_text(t!("create_product_form_inchikey")).desired_width(ui.available_width()))
-                                                    });
-                                                    if response.inner.changed() {
-                                                        self.inchikey_error = inchikey::validate(&self.create_product_inchikey).err();
-                                                    }
-                                                    if let Some(error) = &self.inchikey_error {
-                                                        error_badge(ui, error);
-                                                    }
+                                            tui.ui(|ui| {
+                                                let response = filled_frame(ui, !self.create_product_inchikey.is_empty(), |ui| {
+                                                    ui.add(egui::TextEdit::singleline(&mut self.create_product_inchikey).hint_text(t!("create_product_form_inchikey")).desired_width(ui.available_width()))
                                                 });
-                                            ui.end_row();
+                                                if response.inner.changed() {
+                                                    self.inchikey_error = inchikey::validate(&self.create_product_inchikey).err();
+                                                }
+                                                if let Some(error) = &self.inchikey_error {
+                                                    error_badge(ui, error);
+                                                }
+                                            });
 
                                             // SMILES, with validation.
-                                            ui.vertical(|ui| {
-                                                    let response = filled_frame(ui, !self.create_product_smiles.is_empty(), |ui| {
-                                                        ui.add(egui::TextEdit::singleline(&mut self.create_product_smiles).hint_text(t!("create_product_form_smiles")).desired_width(ui.available_width()))
-                                                    });
-                                                    if response.inner.changed() {
-                                                        self.smiles_error = smiles::validate(&self.create_product_smiles).err();
-                                                    }
-                                                    if let Some(error) = &self.smiles_error {
-                                                        error_badge(ui, error);
-                                                    }
+                                            tui.style(form_grid_column(1)).ui(|ui| {
+                                                let response = filled_frame(ui, !self.create_product_smiles.is_empty(), |ui| {
+                                                    ui.add(egui::TextEdit::singleline(&mut self.create_product_smiles).hint_text(t!("create_product_form_smiles")).desired_width(ui.available_width()))
                                                 });
-                                            ui.end_row();
+                                                if response.inner.changed() {
+                                                    self.smiles_error = smiles::validate(&self.create_product_smiles).err();
+                                                }
+                                                if let Some(error) = &self.smiles_error {
+                                                    error_badge(ui, error);
+                                                }
+                                            });
 
                                             // Molecular weight and concentration, with their units.
-                                            egui::Frame::group(ui.style())
-                                                .stroke(egui::Stroke::NONE)
-                                                .show(ui, |ui| {
-                                                    ui.label(t!(
-                                                        "create_product_form_molecular_weight"
-                                                    ));
+                                            tui.style(form_grid_column(1)).ui(|ui| {
+                                                ui.horizontal(|ui| {
+                                                    ui.label(t!("create_product_form_molecular_weight"));
                                                     filled_frame(ui, self.create_product_molecular_weight.abs() > 0.0, |ui| {
                                                         ui.add(egui::DragValue::new(&mut self.create_product_molecular_weight).speed(0.1))
                                                     });
                                                     self.create_product_unit_molecular_weight_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
-                                                    self.create_product_unit_molecular_weight_widget
-                                                        .ui(ui);
+                                                    self.create_product_unit_molecular_weight_widget.ui(ui);
                                                 });
-                                            egui::Frame::group(ui.style())
-                                                .stroke(egui::Stroke::NONE)
-                                                .show(ui, |ui| {
+                                            });
+                                            tui.ui(|ui| {
+                                                ui.horizontal(|ui| {
                                                     ui.label(t!("create_product_form_concentration"));
                                                     filled_frame(ui, self.create_product_concentration.abs() > 0.0, |ui| {
                                                         ui.add(egui::DragValue::new(&mut self.create_product_concentration).speed(0.1).range(0.0..=f64::MAX))
                                                     });
                                                     self.create_product_unit_concentration_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
-                                                    self.create_product_unit_concentration_widget
-                                                        .ui(ui);
+                                                    self.create_product_unit_concentration_widget.ui(ui);
                                                 });
-                                            ui.end_row();
+                                            });
 
                                             // 3D formula link and molecule picture upload.
-                                            filled_frame(ui, !self.create_product_3d_formula_link.is_empty(), |ui| {
-                                                ui.add(egui::TextEdit::singleline(&mut self.create_product_3d_formula_link).hint_text(t!("create_product_form_3d_formula_link")).desired_width(ui.available_width()))
+                                            tui.style(form_grid_column(1)).ui(|ui| {
+                                                filled_frame(ui, !self.create_product_3d_formula_link.is_empty(), |ui| {
+                                                    ui.add(egui::TextEdit::singleline(&mut self.create_product_3d_formula_link).hint_text(t!("create_product_form_3d_formula_link")).desired_width(ui.available_width()))
+                                                });
                                             });
-                                            egui::Frame::group(ui.style())
-                                                .stroke(egui::Stroke::NONE)
-                                                .show(ui, |ui| {
-                                                    ui.label(t!(
-                                                        "create_product_form_molecule_picture"
-                                                    ));
+                                            tui.ui(|ui| {
+                                                ui.horizontal(|ui| {
+                                                    ui.label(t!("create_product_form_molecule_picture"));
                                                     if ui.button(t!("open_file")).clicked() {
                                                         let create_product_molecule_picture_clone =
-                                                            Arc::clone(
-                                                                &self.create_product_molecule_picture,
-                                                            );
+                                                            Arc::clone(&self.create_product_molecule_picture);
 
                                                         // 1. Create the dialog asynchronously
                                                         let task = async move {
@@ -1197,9 +1190,7 @@ impl CreateProductForm {
                                                                 // Read image bytes
                                                                 let image_bytes = file.read().await;
 
-                                                                match create_product_molecule_picture_clone
-                                                                    .lock()
-                                                                {
+                                                                match create_product_molecule_picture_clone.lock() {
                                                                     Ok(mut data) => {
                                                                         *data = Some(image_bytes);
                                                                     }
@@ -1222,60 +1213,56 @@ impl CreateProductForm {
                                                         }
                                                     }
                                                 });
-                                            ui.end_row();
+                                            });
 
-                                            // Molecule picture display area (empty label + image preview)
-                                            ui.label("");
-                                            match self.create_product_molecule_picture.lock() {
-                                                Ok(data) => {
-                                                    let maybe_image_bytes = data.clone();
+                                            // Molecule picture preview, under the upload button.
+                                            tui.style(form_grid_column(2)).ui(|ui| {
+                                                match self.create_product_molecule_picture.lock() {
+                                                    Ok(data) => {
+                                                        let maybe_image_bytes = data.clone();
 
-                                                    if let Some(image_bytes) = maybe_image_bytes {
-                                                        // Encode image bytes to Base64
-                                                        let base64_encoded =
-                                                            general_purpose::STANDARD
-                                                                .encode(&image_bytes);
+                                                        if let Some(image_bytes) = maybe_image_bytes {
+                                                            // Encode image bytes to Base64
+                                                            let base64_encoded =
+                                                                general_purpose::STANDARD.encode(&image_bytes);
 
-                                                        // Format image data URL
-                                                        let image_data_url = format!(
-                                                            "data:image/png;base64,{base64_encoded}"
-                                                        );
+                                                            // Format image data URL
+                                                            let image_data_url =
+                                                                format!("data:image/png;base64,{base64_encoded}");
 
-                                                        // Set the base64 picture URL
-                                                        self.create_product_molecule_base64_picture =
-                                                            Some(image_data_url);
+                                                            // Set the base64 picture URL
+                                                            self.create_product_molecule_base64_picture =
+                                                                Some(image_data_url);
 
-                                                        // Display the image from image_bytes
-                                                        // Use a unique URI string so egui can cache the image texture internally
-                                                        ui.add(
-                                                            egui::Image::from_bytes(
-                                                                "bytes://product_image.png",
-                                                                image_bytes,
-                                                            )
-                                                            .fit_to_exact_size(egui::vec2(
-                                                                150.0, 150.0,
-                                                            )),
-                                                        );
+                                                            // Display the image from image_bytes
+                                                            // Use a unique URI string so egui can cache the image texture internally
+                                                            ui.add(
+                                                                egui::Image::from_bytes(
+                                                                    "bytes://product_image.png",
+                                                                    image_bytes,
+                                                                )
+                                                                .fit_to_exact_size(egui::vec2(150.0, 150.0)),
+                                                            );
+                                                        }
+                                                    }
+                                                    Err(e) => {
+                                                        elog!(error, e.to_string());
                                                     }
                                                 }
-                                                Err(e) => {
-                                                    elog!(error, e.to_string());
-                                                }
-                                            }
-                                            ui.end_row();
+                                            });
                                         }
 
                                         if is_biological || is_consumable {
                                             // Producer, required, then one of its references, required.
-                                            egui::Frame::group(ui.style())
-                                                .stroke(egui::Stroke::NONE)
-                                                .show(ui, |ui| {
+                                            tui.style(form_grid_column(1)).ui(|ui| {
+                                                ui.horizontal(|ui| {
                                                     ui.label(icons::ASTERISK.regular());
                                                     self.create_product_producer_widget
                                                         .configuration
                                                         .min_size = egui::vec2(ui.available_width(), 0.0);
                                                     self.create_product_producer_widget.ui(ui);
                                                 });
+                                            });
                                             let producer_id = self
                                                 .create_product_producer_widget
                                                 .selected
@@ -1286,38 +1273,37 @@ impl CreateProductForm {
                                             {
                                                 self.set_producer_ref_producer(producer_id);
                                             }
-                                            egui::Frame::group(ui.style())
-                                                .stroke(egui::Stroke::NONE)
-                                                .show(ui, |ui| {
+                                            tui.ui(|ui| {
+                                                ui.horizontal(|ui| {
                                                     ui.label(icons::ASTERISK.regular());
                                                     self.create_product_producer_ref_widget
                                                         .configuration
                                                         .min_size = egui::vec2(ui.available_width(), 0.0);
                                                     self.create_product_producer_ref_widget.ui(ui);
                                                 });
-                                            ui.end_row();
+                                            });
                                         }
 
                                         if is_biological {
                                             // Temperature, with its unit.
-                                            egui::Frame::group(ui.style())
-                                                .stroke(egui::Stroke::NONE)
-                                                .show(ui, |ui| {
+                                            tui.style(form_grid_column(1)).ui(|ui| {
+                                                ui.horizontal(|ui| {
                                                     ui.label(t!("create_product_form_temperature"));
                                                     filled_frame(ui, self.create_product_temperature.abs() > 0.0, |ui| {
                                                         ui.add(egui::DragValue::new(&mut self.create_product_temperature).speed(0.1))
                                                     });
                                                     self.create_product_unit_temperature_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
-                                                    self.create_product_unit_temperature_widget
-                                                        .ui(ui);
+                                                    self.create_product_unit_temperature_widget.ui(ui);
                                                 });
-                                            ui.end_row();
+                                            });
 
                                             // Supplier, then some of its references.
-                                            self.create_product_supplier_widget
-                                                .configuration
-                                                .min_size = egui::vec2(ui.available_width(), 0.0);
-                                            self.create_product_supplier_widget.ui(ui);
+                                            tui.style(form_grid_column(1)).ui(|ui| {
+                                                self.create_product_supplier_widget
+                                                    .configuration
+                                                    .min_size = egui::vec2(ui.available_width(), 0.0);
+                                                self.create_product_supplier_widget.ui(ui);
+                                            });
                                             let supplier_id = self
                                                 .create_product_supplier_widget
                                                 .selected
@@ -1328,92 +1314,105 @@ impl CreateProductForm {
                                             {
                                                 self.set_supplier_refs_supplier(supplier_id);
                                             }
-                                            self.create_product_supplier_refs_widget
-                                                .configuration
-                                                .min_size = egui::vec2(ui.available_width(), 0.0);
-                                            self.create_product_supplier_refs_widget.ui(ui);
-                                            ui.end_row();
+                                            tui.ui(|ui| {
+                                                self.create_product_supplier_refs_widget
+                                                    .configuration
+                                                    .min_size = egui::vec2(ui.available_width(), 0.0);
+                                                self.create_product_supplier_refs_widget.ui(ui);
+                                            });
                                         }
 
                                         if is_consumable {
                                             // Numbers per carton and per bag.
-                                            egui::Frame::group(ui.style())
-                                                .stroke(egui::Stroke::NONE)
-                                                .show(ui, |ui| {
-                                                    ui.label(t!(
-                                                        "create_product_form_number_per_carton"
-                                                    ));
+                                            tui.style(form_grid_column(1)).ui(|ui| {
+                                                ui.horizontal(|ui| {
+                                                    ui.label(t!("create_product_form_number_per_carton"));
                                                     filled_frame(ui, self.create_product_number_per_carton != 0, |ui| {
                                                         ui.add(egui::DragValue::new(&mut self.create_product_number_per_carton).range(0..=i64::MAX))
                                                     });
                                                 });
-                                            egui::Frame::group(ui.style())
-                                                .stroke(egui::Stroke::NONE)
-                                                .show(ui, |ui| {
-                                                    ui.label(t!(
-                                                        "create_product_form_number_per_bag"
-                                                    ));
+                                            });
+                                            tui.ui(|ui| {
+                                                ui.horizontal(|ui| {
+                                                    ui.label(t!("create_product_form_number_per_bag"));
                                                     filled_frame(ui, self.create_product_number_per_bag != 0, |ui| {
                                                         ui.add(egui::DragValue::new(&mut self.create_product_number_per_bag).range(0..=i64::MAX))
                                                     });
                                                 });
-                                            ui.end_row();
+                                            });
                                         }
 
                                         // MSDS link (all) and producer sheet (chemical, biological).
-                                        filled_frame(ui, !self.create_product_msds_link.is_empty(), |ui| {
-                                            ui.add(egui::TextEdit::singleline(&mut self.create_product_msds_link).hint_text(t!("create_product_form_msds_link")).desired_width(ui.available_width()))
+                                        tui.style(form_grid_column(1)).ui(|ui| {
+                                            filled_frame(ui, !self.create_product_msds_link.is_empty(), |ui| {
+                                                ui.add(egui::TextEdit::singleline(&mut self.create_product_msds_link).hint_text(t!("create_product_form_msds_link")).desired_width(ui.available_width()))
+                                            });
                                         });
                                         if is_chemical_or_biological {
-                                            filled_frame(ui, !self.create_product_producer_sheet.is_empty(), |ui| {
-                                                ui.add(egui::TextEdit::singleline(&mut self.create_product_producer_sheet).hint_text(t!("create_product_form_producer_sheet")).desired_width(ui.available_width()))
+                                            tui.ui(|ui| {
+                                                filled_frame(ui, !self.create_product_producer_sheet.is_empty(), |ui| {
+                                                    ui.add(egui::TextEdit::singleline(&mut self.create_product_producer_sheet).hint_text(t!("create_product_form_producer_sheet")).desired_width(ui.available_width()))
+                                                });
                                             });
                                         }
-                                        ui.end_row();
 
                                         if is_chemical_or_biological {
                                             // Physical state and classes of compound.
-                                            self.create_product_physical_state_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
-                                            self.create_product_physical_state_widget.ui(ui);
-                                            self.create_product_class_of_compound_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
-                                            self.create_product_class_of_compound_widget.ui(ui);
-                                            ui.end_row();
+                                            tui.style(form_grid_column(1)).ui(|ui| {
+                                                self.create_product_physical_state_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
+                                                self.create_product_physical_state_widget.ui(ui);
+                                            });
+                                            tui.ui(|ui| {
+                                                self.create_product_class_of_compound_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
+                                                self.create_product_class_of_compound_widget.ui(ui);
+                                            });
 
                                             // Signal word and symbols.
-                                            self.create_product_signal_word_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
-                                            self.create_product_signal_word_widget.ui(ui);
-                                            self.create_product_symbol_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
-                                            self.create_product_symbol_widget.ui(ui);
-                                            ui.end_row();
+                                            tui.style(form_grid_column(1)).ui(|ui| {
+                                                self.create_product_signal_word_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
+                                                self.create_product_signal_word_widget.ui(ui);
+                                            });
+                                            tui.ui(|ui| {
+                                                self.create_product_symbol_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
+                                                self.create_product_symbol_widget.ui(ui);
+                                            });
 
                                             // Hazard and precautionary statements.
-                                            self.create_product_hazard_statement_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
-                                            self.create_product_hazard_statement_widget.ui(ui);
-                                            self.create_product_precautionary_statement_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
-                                            self.create_product_precautionary_statement_widget
-                                                .ui(ui);
-                                            ui.end_row();
+                                            tui.style(form_grid_column(1)).ui(|ui| {
+                                                self.create_product_hazard_statement_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
+                                                self.create_product_hazard_statement_widget.ui(ui);
+                                            });
+                                            tui.ui(|ui| {
+                                                self.create_product_precautionary_statement_widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
+                                                self.create_product_precautionary_statement_widget.ui(ui);
+                                            });
 
                                             // Restricted (chemical, biological) and radioactive (chemical).
-                                            filled_frame(ui, self.create_product_restricted, |ui| {
-                                                ui.add(Checkbox::new(&mut self.create_product_restricted, t!("create_product_form_restricted")))
+                                            tui.style(form_grid_column(1)).ui(|ui| {
+                                                filled_frame(ui, self.create_product_restricted, |ui| {
+                                                    ui.add(Checkbox::new(&mut self.create_product_restricted, t!("create_product_form_restricted")))
+                                                });
                                             });
                                             if is_chemical {
-                                                filled_frame(ui, self.create_product_radioactive, |ui| {
-                                                    ui.add(Checkbox::new(&mut self.create_product_radioactive, t!("create_product_form_radioactive")))
+                                                tui.ui(|ui| {
+                                                    filled_frame(ui, self.create_product_radioactive, |ui| {
+                                                        ui.add(Checkbox::new(&mut self.create_product_radioactive, t!("create_product_form_radioactive")))
+                                                    });
                                                 });
                                             }
-                                            ui.end_row();
                                         }
 
                                         // Disposal comment and remark (all).
-                                        filled_frame(ui, !self.create_product_disposal_comment.is_empty(), |ui| {
-                                            ui.add(egui::TextEdit::multiline(&mut self.create_product_disposal_comment).hint_text(t!("create_product_form_disposal_comment")).desired_width(ui.available_width()))
+                                        tui.style(form_grid_column(1)).ui(|ui| {
+                                            filled_frame(ui, !self.create_product_disposal_comment.is_empty(), |ui| {
+                                                ui.add(egui::TextEdit::multiline(&mut self.create_product_disposal_comment).hint_text(t!("create_product_form_disposal_comment")).desired_width(ui.available_width()))
+                                            });
                                         });
-                                        filled_frame(ui, !self.create_product_remark.is_empty(), |ui| {
-                                            ui.add(egui::TextEdit::multiline(&mut self.create_product_remark).hint_text(t!("create_product_form_remark")).desired_width(ui.available_width()))
+                                        tui.ui(|ui| {
+                                            filled_frame(ui, !self.create_product_remark.is_empty(), |ui| {
+                                                ui.add(egui::TextEdit::multiline(&mut self.create_product_remark).hint_text(t!("create_product_form_remark")).desired_width(ui.available_width()))
+                                            });
                                         });
-                                        ui.end_row();
                                     });
 
                                 ui.add_space(create_product_form_widget_vertical_spacing);
@@ -1471,6 +1470,35 @@ impl CreateProductForm {
         });
 
         response.response
+    }
+}
+
+/// The `egui_taffy` style of a form grid of `columns` equal columns, whose cells
+/// stretch to fill their column, spaced like the rest of the form.
+fn form_grid_style(columns: usize) -> taffy::Style {
+    taffy::Style {
+        display: taffy::Display::Grid,
+        grid_template_columns: vec![flex(1.0); columns],
+        gap: taffy::Size {
+            width: length(CREATE_PRODUCT_FORM_WIDGET_HORIZONTAL_SPACING),
+            height: length(CREATE_PRODUCT_FORM_WIDGET_VERTICAL_SPACING),
+        },
+        size: taffy::Size {
+            width: taffy::Dimension::percent(1.0),
+            height: taffy::Dimension::auto(),
+        },
+        align_items: taffy::AlignItems::STRETCH,
+        justify_items: taffy::AlignItems::STRETCH,
+        ..Default::default()
+    }
+}
+
+/// The `egui_taffy` style of a form grid cell placed in the `column` (from 1).
+/// A cell placed before the current column starts a new row.
+fn form_grid_column(column: i16) -> taffy::Style {
+    taffy::Style {
+        grid_column: line(column),
+        ..Default::default()
     }
 }
 
