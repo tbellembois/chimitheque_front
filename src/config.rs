@@ -39,18 +39,7 @@ pub const HEADER_BOTTOM_MARGIN: i8 = 20;
 
 pub const APP_CORNER_RADIUS: egui::CornerRadius = egui::CornerRadius::same(5);
 
-pub const PRODUCT_LABEL_INNER_MARGIN: egui::Margin = egui::Margin::symmetric(20, 10);
-pub const PRODUCT_LABEL_OUTER_MARGIN: egui::Margin = egui::Margin::symmetric(50, 5);
-pub const PRODUCT_LABEL_PLUS_WIDTH: f32 = 50.0;
-pub const PRODUCT_LABEL_ACTION_WIDTH: f32 = 50.0;
-
-pub const STORAGE_LABEL_INNER_MARGIN: egui::Margin = egui::Margin::symmetric(20, 10);
-pub const STORAGE_LABEL_OUTER_MARGIN: egui::Margin = egui::Margin::symmetric(50, 5);
-pub const STORAGE_LABEL_PLUS_WIDTH: f32 = 50.0;
-pub const STORAGE_LABEL_ACTION_WIDTH: f32 = 50.0;
-
 pub const SEARCH_FORM_WIDTH: f32 = 925.0;
-pub const SEARCH_FORM_INNER_MARGIN: egui::Margin = egui::Margin::symmetric(20, 20);
 pub const SEARCH_FORM_WIDGET_HORIZONTAL_SPACING: f32 = 20.0;
 pub const SEARCH_FORM_WIDGET_VERTICAL_SPACING: f32 = 20.0;
 

@@ -59,8 +59,6 @@ pub struct ApplicationState {
     pub central_panel_rect: Rect,
     // Search form size and position.
     pub search_rect: Rect,
-    // Advanced search size and position.
-    pub advanced_search_rect: Rect,
     // Whether the scroll area (product and storage lists) was near the bottom.
     pub scrollarea_was_near_bottom: bool,
     // Zoom factor.
@@ -84,10 +82,6 @@ impl Default for ApplicationState {
                 max: Pos2 { x: 0.0, y: 0.0 },
             },
             central_panel_rect: Rect {
-                min: Pos2 { x: 0.0, y: 0.0 },
-                max: Pos2 { x: 0.0, y: 0.0 },
-            },
-            advanced_search_rect: Rect {
                 min: Pos2 { x: 0.0, y: 0.0 },
                 max: Pos2 { x: 0.0, y: 0.0 },
             },

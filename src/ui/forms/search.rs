@@ -1,6 +1,14 @@
 use egui::{Color32, Response, Stroke, TextBuffer};
 use egui_phosphor_icons::icons;
 use egui_select2::select2::EguiSelect2;
+use egui_taffy::{
+    TuiBuilderLogic,
+    taffy::{
+        self,
+        prelude::{flex, length},
+    },
+    tui,
+};
 use elegance::{Accent, Button, ButtonSize, Card, SegmentedControl, SegmentedSize};
 use rust_i18n::t;
 use std::sync::Arc;
@@ -8,13 +16,14 @@ use std::sync::Arc;
 use crate::{
     api::symbol::format_suggestion,
     config::{
-        APP_CORNER_RADIUS, INPUT_FILLED_STROKE, SEARCH_FORM_INNER_MARGIN,
-        SEARCH_FORM_WIDGET_HORIZONTAL_SPACING, SEARCH_FORM_WIDGET_VERTICAL_SPACING,
-        SEARCH_FORM_WIDTH, SELECT2_BORDER_WHEN_SELECTED_CORNER_RADIUS,
-        SELECT2_BORDER_WHEN_SELECTED_MARGIN, SELECT2_BORDER_WHEN_SELECTED_STROKE,
+        APP_CORNER_RADIUS, INPUT_FILLED_STROKE, SEARCH_FORM_WIDGET_HORIZONTAL_SPACING,
+        SEARCH_FORM_WIDGET_VERTICAL_SPACING, SEARCH_FORM_WIDTH,
+        SELECT2_BORDER_WHEN_SELECTED_CORNER_RADIUS, SELECT2_BORDER_WHEN_SELECTED_MARGIN,
+        SELECT2_BORDER_WHEN_SELECTED_STROKE,
     },
     types::ProductType,
     ui::state::{Action, ApplicationState, Page},
+    utils::first_char,
 };
 
 /// The product types of the product type selector, in the order of its
@@ -270,11 +279,7 @@ impl SearchForm {
     ) -> Response {
         // Get config values from static OnceLock variables
         let search_form_width = SEARCH_FORM_WIDTH;
-        let search_form_inner_margin = SEARCH_FORM_INNER_MARGIN;
-        let search_form_widget_horizontal_spacing = SEARCH_FORM_WIDGET_HORIZONTAL_SPACING;
         let search_form_widget_vertical_spacing = SEARCH_FORM_WIDGET_VERTICAL_SPACING;
-        let app_corner_radius = APP_CORNER_RADIUS;
-        let input_filled_stroke = INPUT_FILLED_STROKE.get().copied().unwrap_or(Stroke::NONE);
 
         // Calculate search form outer x margin to center it horizontally.
         let search_form_outer_x_margin =
@@ -288,9 +293,7 @@ impl SearchForm {
         let search_form_rec =
             egui::Rect::from_two_pos(search_form_top_left, search_form_bottom_right);
 
-        // Initialize advanced search rect to the same size as the search form for the first frame draw.
         application_state.search_rect = search_form_rec;
-        application_state.advanced_search_rect = search_form_rec;
 
         let response = ui.vertical(|ui| {
             ui.scope_builder(egui::UiBuilder::new().max_rect(search_form_rec), |ui| {
@@ -327,94 +330,62 @@ impl SearchForm {
 
                         ui.add_space(search_form_widget_vertical_spacing);
 
-                        egui::Grid::new("search_form_grid")
-                            .min_col_width(
-                                (SEARCH_FORM_WIDTH
-                                    - (2.0 * search_form_inner_margin.leftf())
-                                    - (5.0 * search_form_widget_horizontal_spacing))
-                                    / 3.0,
-                            )
-                            .max_col_width(
-                                (SEARCH_FORM_WIDTH
-                                    - (2.0 * search_form_inner_margin.leftf())
-                                    - (5.0 * search_form_widget_horizontal_spacing))
-                                    / 3.0,
-                            )
-                            .num_columns(3)
-                            .spacing([
-                                search_form_widget_horizontal_spacing,
-                                search_form_widget_vertical_spacing,
-                            ])
-                            .striped(false)
-                            .show(ui, |ui| {
+                        // The main search fields, in 3 equal columns. The cells stretch to
+                        // the column width, so the widgets only fill `available_width`.
+                        tui(ui, ui.scope_id().with("search_form_grid"))
+                            .reserve_available_width()
+                            .style(search_form_grid_style())
+                            .show(|tui| {
                                 // part of name
-                                let stroke = if self.search_part_of_name.is_empty() {
-                                    Stroke::default()
-                                } else {
-                                    input_filled_stroke
-                                };
-                                let inner_margin = if self.search_part_of_name.is_empty() {
-                                    egui::Margin::symmetric(0, 0)
-                                } else {
-                                    egui::Margin::symmetric(5, 5)
-                                };
-                                let frame = egui::Frame::new()
-                                    .stroke(stroke)
-                                    .inner_margin(inner_margin)
-                                    .corner_radius(app_corner_radius);
-                                frame.show(ui, |ui| {
-                                    ui.add(
-                                        egui::TextEdit::singleline(&mut self.search_part_of_name)
+                                tui.ui(|ui| {
+                                    filled_frame(ui, !self.search_part_of_name.is_empty(), |ui| {
+                                        ui.add(
+                                            egui::TextEdit::singleline(
+                                                &mut self.search_part_of_name,
+                                            )
                                             .hint_text(t!("search_input_part_of_name"))
                                             .min_size(egui::vec2(ui.available_width(), 0.0)),
-                                    );
+                                        );
+                                    });
                                 });
 
                                 // name
-                                self.search_name_widget.configuration.min_size =
-                                    egui::vec2(ui.available_width(), 0.0);
-                                self.search_name_widget.ui(ui);
-
-                                // barecode
-                                let stroke = if self.search_barecode.is_empty() {
-                                    Stroke::default()
-                                } else {
-                                    input_filled_stroke
-                                };
-                                let inner_margin = if self.search_barecode.is_empty() {
-                                    egui::Margin::symmetric(0, 0)
-                                } else {
-                                    egui::Margin::symmetric(5, 5)
-                                };
-                                let frame = egui::Frame::new()
-                                    .stroke(stroke)
-                                    .inner_margin(inner_margin)
-                                    .corner_radius(app_corner_radius);
-                                frame.show(ui, |ui| {
-                                    ui.add(
-                                        egui::TextEdit::singleline(&mut self.search_barecode)
-                                            .hint_text(t!("search_input_barecode")),
-                                    );
+                                tui.ui(|ui| {
+                                    self.search_name_widget.configuration.min_size =
+                                        egui::vec2(ui.available_width(), 0.0);
+                                    self.search_name_widget.ui(ui);
                                 });
 
-                                ui.end_row();
+                                // barecode
+                                tui.ui(|ui| {
+                                    filled_frame(ui, !self.search_barecode.is_empty(), |ui| {
+                                        ui.add(
+                                            egui::TextEdit::singleline(&mut self.search_barecode)
+                                                .hint_text(t!("search_input_barecode")),
+                                        );
+                                    });
+                                });
 
                                 // cas number
-                                self.search_cas_number_widget.configuration.min_size =
-                                    egui::vec2(ui.available_width(), 0.0);
-                                self.search_cas_number_widget.ui(ui);
+                                tui.ui(|ui| {
+                                    self.search_cas_number_widget.configuration.min_size =
+                                        egui::vec2(ui.available_width(), 0.0);
+                                    self.search_cas_number_widget.ui(ui);
+                                });
 
                                 // empirical formula
-                                self.search_empirical_formula_widget.configuration.min_size =
-                                    egui::vec2(ui.available_width(), 0.0);
-                                self.search_empirical_formula_widget.ui(ui);
+                                tui.ui(|ui| {
+                                    self.search_empirical_formula_widget.configuration.min_size =
+                                        egui::vec2(ui.available_width(), 0.0);
+                                    self.search_empirical_formula_widget.ui(ui);
+                                });
 
                                 // producer ref
-                                self.search_producer_ref_widget.configuration.min_size =
-                                    egui::vec2(ui.available_width(), 0.0);
-                                self.search_producer_ref_widget.ui(ui);
-
-                                ui.end_row();
+                                tui.ui(|ui| {
+                                    self.search_producer_ref_widget.configuration.min_size =
+                                        egui::vec2(ui.available_width(), 0.0);
+                                    self.search_producer_ref_widget.ui(ui);
+                                });
                             });
 
                         ui.add_space(search_form_widget_vertical_spacing);
@@ -422,131 +393,85 @@ impl SearchForm {
                         let collapse_state = ui.collapsing(t!("advanced_search"), |ui| {
                             ui.add_space(search_form_widget_vertical_spacing);
 
-                            let advanced_search_form_width: f32 =
-                                application_state.advanced_search_rect.width();
-
-                            egui::Grid::new("advanced_search_form_grid")
-                                .min_col_width(
-                                    (advanced_search_form_width
-                                        - (4.0 * search_form_widget_horizontal_spacing))
-                                        / 3.0,
-                                )
-                                .max_col_width(
-                                    (advanced_search_form_width
-                                        - (4.0 * search_form_widget_horizontal_spacing))
-                                        / 3.0,
-                                )
-                                .num_columns(3)
-                                .spacing([
-                                    search_form_widget_horizontal_spacing,
-                                    search_form_widget_vertical_spacing,
-                                ])
-                                .striped(false)
-                                .show(ui, |ui| {
+                            // The advanced search fields, in 3 equal columns.
+                            tui(ui, ui.scope_id().with("advanced_search_form_grid"))
+                                .reserve_available_width()
+                                .style(search_form_grid_style())
+                                .show(|tui| {
                                     // entity
-                                    self.search_entity_widget.configuration.min_size =
-                                        egui::vec2(ui.available_width(), 0.0);
-                                    self.search_entity_widget.ui(ui);
+                                    tui.ui(|ui| {
+                                        self.search_entity_widget.configuration.min_size =
+                                            egui::vec2(ui.available_width(), 0.0);
+                                        self.search_entity_widget.ui(ui);
+                                    });
 
                                     // store location
-                                    self.search_store_location_widget.configuration.min_size =
-                                        egui::vec2(ui.available_width(), 0.0);
-                                    self.search_store_location_widget.ui(ui);
+                                    tui.ui(|ui| {
+                                        self.search_store_location_widget.configuration.min_size =
+                                            egui::vec2(ui.available_width(), 0.0);
+                                        self.search_store_location_widget.ui(ui);
+                                    });
 
                                     // signal word
-                                    self.search_signal_word_widget.configuration.min_size =
-                                        egui::vec2(ui.available_width(), 0.0);
-                                    self.search_signal_word_widget.ui(ui);
-
-                                    ui.end_row();
+                                    tui.ui(|ui| {
+                                        self.search_signal_word_widget.configuration.min_size =
+                                            egui::vec2(ui.available_width(), 0.0);
+                                        self.search_signal_word_widget.ui(ui);
+                                    });
 
                                     // symbol
-                                    self.search_symbol_widget.configuration.min_size =
-                                        egui::vec2(ui.available_width(), 0.0);
-                                    self.search_symbol_widget.ui(ui);
+                                    tui.ui(|ui| {
+                                        self.search_symbol_widget.configuration.min_size =
+                                            egui::vec2(ui.available_width(), 0.0);
+                                        self.search_symbol_widget.ui(ui);
+                                    });
 
                                     // hazard statement
-                                    self.search_hazard_statement_widget.configuration.min_size =
-                                        egui::vec2(ui.available_width(), 0.0);
-                                    self.search_hazard_statement_widget.ui(ui);
+                                    tui.ui(|ui| {
+                                        self.search_hazard_statement_widget
+                                            .configuration
+                                            .min_size = egui::vec2(ui.available_width(), 0.0);
+                                        self.search_hazard_statement_widget.ui(ui);
+                                    });
 
                                     // precautionary statement
-                                    self.search_precautionary_statement_widget
-                                        .configuration
-                                        .min_size = egui::vec2(ui.available_width(), 0.0);
-                                    self.search_precautionary_statement_widget.ui(ui);
-
-                                    ui.end_row();
+                                    tui.ui(|ui| {
+                                        self.search_precautionary_statement_widget
+                                            .configuration
+                                            .min_size = egui::vec2(ui.available_width(), 0.0);
+                                        self.search_precautionary_statement_widget.ui(ui);
+                                    });
 
                                     // cmr
-                                    let stroke = if self.search_product_cmr {
-                                        input_filled_stroke
-                                    } else {
-                                        Stroke::default()
-                                    };
-                                    let inner_margin = if self.search_product_cmr {
-                                        egui::Margin::symmetric(5, 5)
-                                    } else {
-                                        egui::Margin::symmetric(0, 0)
-                                    };
-                                    let frame = egui::Frame::new()
-                                        .stroke(stroke)
-                                        .inner_margin(inner_margin)
-                                        .corner_radius(app_corner_radius);
-                                    frame.show(ui, |ui| {
-                                        ui.add(egui::Checkbox::new(
-                                            &mut self.search_product_cmr,
-                                            t!("search_form_product_cmr"),
-                                        ));
+                                    tui.ui(|ui| {
+                                        filled_frame(ui, self.search_product_cmr, |ui| {
+                                            ui.add(egui::Checkbox::new(
+                                                &mut self.search_product_cmr,
+                                                t!("search_form_product_cmr"),
+                                            ));
+                                        });
                                     });
 
                                     // borrowed
-                                    let stroke = if self.search_product_borrowed {
-                                        input_filled_stroke
-                                    } else {
-                                        Stroke::default()
-                                    };
-                                    let inner_margin = if self.search_product_borrowed {
-                                        egui::Margin::symmetric(5, 5)
-                                    } else {
-                                        egui::Margin::symmetric(0, 0)
-                                    };
-                                    let frame = egui::Frame::new()
-                                        .stroke(stroke)
-                                        .inner_margin(inner_margin)
-                                        .corner_radius(app_corner_radius);
-                                    frame.show(ui, |ui| {
-                                        ui.add(egui::Checkbox::new(
-                                            &mut self.search_product_borrowed,
-                                            t!("search_form_product_borrowed"),
-                                        ));
+                                    tui.ui(|ui| {
+                                        filled_frame(ui, self.search_product_borrowed, |ui| {
+                                            ui.add(egui::Checkbox::new(
+                                                &mut self.search_product_borrowed,
+                                                t!("search_form_product_borrowed"),
+                                            ));
+                                        });
                                     });
 
                                     // to destroy
-                                    let stroke = if self.search_product_to_destroy {
-                                        input_filled_stroke
-                                    } else {
-                                        Stroke::default()
-                                    };
-                                    let inner_margin = if self.search_product_to_destroy {
-                                        egui::Margin::symmetric(5, 5)
-                                    } else {
-                                        egui::Margin::symmetric(0, 0)
-                                    };
-                                    let frame = egui::Frame::new()
-                                        .stroke(stroke)
-                                        .inner_margin(inner_margin)
-                                        .corner_radius(app_corner_radius);
-                                    frame.show(ui, |ui| {
-                                        ui.add(egui::Checkbox::new(
-                                            &mut self.search_product_to_destroy,
-                                            t!("search_form_product_to_destroy"),
-                                        ));
+                                    tui.ui(|ui| {
+                                        filled_frame(ui, self.search_product_to_destroy, |ui| {
+                                            ui.add(egui::Checkbox::new(
+                                                &mut self.search_product_to_destroy,
+                                                t!("search_form_product_to_destroy"),
+                                            ));
+                                        });
                                     });
-                                    ui.end_row();
                                 });
-
-                            application_state.advanced_search_rect = ui.min_rect();
                         });
 
                         if collapse_state.fully_open() {
@@ -557,12 +482,7 @@ impl SearchForm {
                             if ui
                                 .add(
                                     Button::icon_text(
-                                        icons::LIST_MAGNIFYING_GLASS
-                                            .fill()
-                                            .text()
-                                            .chars()
-                                            .next()
-                                            .unwrap_or_default(),
+                                        first_char(&icons::LIST_MAGNIFYING_GLASS),
                                         t!("search_form_action_search").to_string(),
                                     )
                                     .size(ButtonSize::Large),
@@ -582,12 +502,7 @@ impl SearchForm {
                             if ui
                                 .add(
                                     Button::icon_text(
-                                        icons::ERASER
-                                            .fill()
-                                            .text()
-                                            .chars()
-                                            .next()
-                                            .unwrap_or_default(),
+                                        first_char(&icons::ERASER),
                                         t!("search_form_action_reset_filter").to_string(),
                                     )
                                     .accent(Accent::Green)
@@ -601,12 +516,7 @@ impl SearchForm {
                             if ui
                                 .add(
                                     Button::icon_text(
-                                        icons::ARROWS_IN
-                                            .fill()
-                                            .text()
-                                            .chars()
-                                            .next()
-                                            .unwrap_or_default(),
+                                        first_char(&icons::ARROWS_IN),
                                         t!("search_form_shrink").to_string(),
                                     )
                                     .accent(Accent::Green)
@@ -624,4 +534,43 @@ impl SearchForm {
 
         response.response
     }
+}
+
+/// The `egui_taffy` style of the search form grids: 3 equal columns filling
+/// the available width, with cells stretched to the column width.
+fn search_form_grid_style() -> taffy::Style {
+    taffy::Style {
+        display: taffy::Display::Grid,
+        grid_template_columns: vec![flex(1.0); 3],
+        gap: taffy::Size {
+            width: length(SEARCH_FORM_WIDGET_HORIZONTAL_SPACING),
+            height: length(SEARCH_FORM_WIDGET_VERTICAL_SPACING),
+        },
+        size: taffy::Size {
+            width: taffy::Dimension::percent(1.0),
+            height: taffy::Dimension::auto(),
+        },
+        align_items: taffy::AlignItems::STRETCH,
+        justify_items: taffy::AlignItems::STRETCH,
+        ..Default::default()
+    }
+}
+
+/// Shows `add_contents` with the input border, and a margin inside it, when
+/// the field is `filled` in, and without a border otherwise.
+fn filled_frame<R>(
+    ui: &mut egui::Ui,
+    filled: bool,
+    add_contents: impl FnOnce(&mut egui::Ui) -> R,
+) -> egui::InnerResponse<R> {
+    let frame = if filled {
+        egui::Frame::new()
+            .stroke(INPUT_FILLED_STROKE.get().copied().unwrap_or(Stroke::NONE))
+            .inner_margin(egui::Margin::symmetric(5, 5))
+    } else {
+        egui::Frame::new()
+    };
+    frame
+        .corner_radius(APP_CORNER_RADIUS)
+        .show(ui, add_contents)
 }
