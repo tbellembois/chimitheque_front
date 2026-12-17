@@ -1,6 +1,6 @@
 use crate::{
     types::GenericOrder,
-    ui::{app::App, state::Action},
+    ui::{app::App, components::listsearch::list_search_bar, state::Action},
     utils::first_char,
 };
 use egui::RichText;
@@ -41,51 +41,16 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         if let Ok(maybe_entities_and_count) = app.get_entities_and_count()
             && let Some((entities, count)) = maybe_entities_and_count
         {
-            let list_rec = app.state.central_panel_rect;
-
-            ui.horizontal(|ui| {
-                ui.label(t!("total", total = count));
-
-                ui.add_space(20.0);
-
-                let response = ui.add(
-                    egui::TextEdit::singleline(&mut app.entity_state.search_entity)
-                        .hint_text(t!("entity_search_hint")),
-                );
-                if ui
-                    .add(
-                        Button::icon_text(
-                            first_char(&icons::ERASER),
-                            t!("search_form_action_reset_filter").to_string(),
-                        )
-                        .size(ButtonSize::Small),
-                    )
-                    .clicked()
-                {
-                    app.entity_state.search_entity = String::new();
-                    app.state.action.push_back(Action::GetEntities);
-                }
-
-                let ctx = ui.ctx();
-                let now = ctx.input(|i| i.time);
-
-                // Detect changes.
-                if response.changed() {
-                    app.entity_state.search_entity_last_edit = now;
-                    app.entity_state.search_entity_action_triggered = false;
-                }
-
-                // Debounce logic.
-                if !app.entity_state.search_entity_action_triggered
-                    && (now - app.entity_state.search_entity_last_edit) >= 0.5
-                {
-                    app.entity_state.search_entity_action_triggered = true;
-
-                    app.state.action.push_back(Action::GetEntities);
-                }
-
-                ctx.request_repaint();
-            });
+            if list_search_bar(
+                ui,
+                count,
+                &t!("entity_search_hint"),
+                &mut app.entity_state.search_entity,
+                &mut app.entity_state.search_entity_last_edit,
+                &mut app.entity_state.search_entity_action_triggered,
+            ) {
+                app.state.action.push_back(Action::GetEntities);
+            }
 
             ui.add_space(20.0);
 
@@ -94,8 +59,8 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                 .striped(true)
                 .resizable(false)
                 .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
-                .column(Column::exact(list_rec.width() * 90.0 / 100.0))
-                .column(Column::exact(list_rec.width() * 10.0 / 100.0))
+                .column(Column::remainder())
+                .column(Column::auto())
                 .min_scrolled_height(0.0)
                 .max_scroll_height(available_height);
 

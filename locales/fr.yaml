@@ -170,6 +170,8 @@ pubchem_action_search: "rechercher"
 
 storage_label_batch_number: "# lot"
 storage_label_barecode: "code barre"
+storage_label_actions: "actions"
+storage_label_details: "autres informations"
 
 storage_card_product: "produit"
 storage_card_store_location: "entrepôt"

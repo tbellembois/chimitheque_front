@@ -26,7 +26,6 @@ pub struct StorageState {
     pub storages_order: GenericOrder,
     pub storages_show_archives: bool,
     pub storage_cards_shown: Vec<u64>,
-    pub storage_cards_actions_shown: Vec<u64>,
     pub export_storages: SharedString,
 }
 

@@ -1,20 +1,20 @@
 use egui::RichText;
 use egui_phosphor_icons::icons;
+use egui_taffy::{TuiBuilderLogic, tui};
 use elegance::{Accent, Button, ButtonSize};
 use rust_i18n::t;
 
 use crate::{
-    config::APP_SIDE_MARGIN,
     types::StoragesOrderBy,
     ui::{
         app::App,
-        components::storagelabel::render_storage_label,
+        components::{card::card_list_grid_style, storagelabel::render_storage_label},
         state::{Action, Page},
     },
     utils::first_char,
 };
 
-pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
     if let Ok(maybe_storages_and_count) = app.get_storages_and_count()
         && let Some((storages, count)) = maybe_storages_and_count
     {
@@ -22,22 +22,6 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
             egui::vec2(ui.available_width(), 32.0),
             egui::Layout::right_to_left(egui::Align::TOP),
             |ui| {
-                // if app.has_permission(
-                //     &chimitheque_types::permission::ProtectedItem::Storages,
-                //     None,
-                //     &ehttp::Method::POST,
-                //     &app.permissions.clone(),
-                // ) && button_with_icon_and_text(
-                //     ui,
-                //     t!("storage_create").to_string(),
-                //     egui_phosphor::fill::MAGIC_WAND,
-                //     &Size::Medium,
-                // )
-                // .clicked()
-                // {
-                //     todo!()
-                // }
-
                 if app.storage_state.storages_show_archives
                     && ui
                         .add(Button::icon_text(
@@ -199,26 +183,16 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
 
         ui.add_space(20.0);
 
-        let central_panel_width = app.state.central_panel_rect.width();
-        let col_width = (central_panel_width / 2.0) - 10.0 - f32::from(APP_SIDE_MARGIN);
-
         let output = egui::ScrollArea::vertical()
             .id_salt("storages_scrollarea")
             .show(ui, |ui| {
-                egui::Grid::new("products_grid")
-                    .num_columns(2)
-                    .spacing([20.0, 10.0])
-                    .max_col_width(col_width)
-                    .min_col_width(col_width)
-                    .striped(false)
-                    .show(ui, |ui| {
-                        let mut count: usize = 0;
+                // The cards, in columns of the same width.
+                tui(ui, ui.scope_id().with("storages_grid"))
+                    .reserve_available_width()
+                    .style(card_list_grid_style())
+                    .show(|tui| {
                         for storage in storages {
-                            render_storage_label(app, ui, frame, storage.clone());
-                            count += 1;
-                            if count.is_multiple_of(2) {
-                                ui.end_row();
-                            }
+                            tui.ui(|ui| render_storage_label(app, ui, storage.clone()));
                         }
                     });
             });

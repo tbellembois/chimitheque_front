@@ -171,6 +171,8 @@ pubchem_action_search: "search"
 
 storage_label_batch_number: "batch #"
 storage_label_barecode: "barecode"
+storage_label_actions: "actions"
+storage_label_details: "other information"
 
 storage_card_product: "product"
 storage_card_store_location: "store location"

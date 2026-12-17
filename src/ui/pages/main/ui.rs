@@ -101,7 +101,6 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
                         && let Some(connected_user) = maybe_connected_user
                     {
                         ui.label(connected_user.person_email.clone());
-                        // icon(ui, egui_phosphor::regular::USER, &Size::Medium);
                     }
                 });
             });
@@ -124,16 +123,6 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
                         .size(22.0)
                         .strong(),
                 ));
-
-                // let chimitheque_logo = match app.state.active_theme {
-                //     BuiltInTheme::Slate | BuiltInTheme::Charcoal => {
-                //         app.textures.get("chimitheque_logo_light")
-                //     }
-                //     _ => app.textures.get("chimitheque_logo_dark"),
-                // };
-                // if let Some(chimitheque_logo) = chimitheque_logo {
-                //     ui.image(chimitheque_logo);
-                // }
 
                 ui.add_space(40.0);
 
@@ -184,77 +173,6 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
 
                     app.state.previous_tab = app.state.active_tab;
                 }
-
-                //                 if clickable_label_with_icon_and_text(
-                //                     ui,
-                //                     t!("menu_bookmarks").as_str(),
-                //                     icons::BOOKMARK.regular().text(),
-                //                     &Size::Medium,
-                //                 )
-                //                 .clicked()
-                //                 {
-                //                     //functionality
-                //                 }
-                //
-                //                 if clickable_label_with_icon_and_text(
-                //                     ui,
-                //                     t!("menu_products").as_str(),
-                //                     icons::TAG.regular().text(),
-                //                     &Size::Medium,
-                //                 )
-                //                 .clicked()
-                //                 {
-                //                     app.search_form.is_expanded = false;
-                //                     app.state.action.push_back(Action::GetProducts(false));
-                //                     app.state.active_page = Page::ProductList;
-                //                 }
-                //
-                //                 if clickable_label_with_icon_and_text(
-                //                     ui,
-                //                     t!("menu_pubchem").as_str(),
-                //                     icons::LETTER_CIRCLE_P.regular().text(),
-                //                     &Size::Medium,
-                //                 )
-                //                 .clicked()
-                //                 {
-                //                     app.state.active_page = Page::Pubchem;
-                //                 }
-                //
-                //                 if clickable_label_with_icon_and_text(
-                //                     ui,
-                //                     t!("menu_storelocations").as_str(),
-                //                     icons::DRESSER.regular().text(),
-                //                     &Size::Medium,
-                //                 )
-                //                 .clicked()
-                //                 {
-                //                     app.state.action.push_back(Action::GetStorelocations);
-                //                     app.state.active_page = Page::StorelocationList;
-                //                 }
-                //
-                //                 if clickable_label_with_icon_and_text(
-                //                     ui,
-                //                     t!("menu_entities").as_str(),
-                //                     icons::WAREHOUSE.regular().text(),
-                //                     &Size::Medium,
-                //                 )
-                //                 .clicked()
-                //                 {
-                //                     app.state.action.push_back(Action::GetEntities);
-                //                     app.state.active_page = Page::EntityList;
-                //                 }
-                //
-                //                 if clickable_label_with_icon_and_text(
-                //                     ui,
-                //                     t!("menu_people").as_str(),
-                //                     icons::PERSON.regular().text(),
-                //                     &Size::Medium,
-                //                 )
-                //                 .clicked()
-                //                 {
-                //                     app.state.action.push_back(Action::GetPeople);
-                //                     app.state.active_page = Page::PeopleList;
-                //                 }
             });
         });
 

@@ -1,20 +1,20 @@
 use egui::RichText;
 use egui_phosphor_icons::icons;
+use egui_taffy::{TuiBuilderLogic, tui};
 use elegance::{Accent, Button, ButtonSize};
 use rust_i18n::t;
 
 use crate::{
-    config::APP_SIDE_MARGIN,
     types::ProductsOrderBy,
     ui::{
         app::App,
-        components::productlabel::render_product_label,
+        components::{card::card_list_grid_style, productlabel::render_product_label},
         state::{Action, Page},
     },
     utils::first_char,
 };
 
-pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
     if let Ok(maybe_products_and_count) = app.get_products_and_count()
         && let Some((products, count)) = maybe_products_and_count
     {
@@ -30,12 +30,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
                 ) && ui
                     .add(
                         Button::icon_text(
-                            icons::MAGIC_WAND
-                                .fill()
-                                .text()
-                                .chars()
-                                .next()
-                                .unwrap_or_default(),
+                            first_char(&icons::MAGIC_WAND),
                             t!("product_create").to_string(),
                         )
                         .size(ButtonSize::Medium),
@@ -176,26 +171,16 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
 
         ui.add_space(20.0);
 
-        let central_panel_width = app.state.central_panel_rect.width();
-        let col_width = (central_panel_width / 2.0) - 10.0 - f32::from(APP_SIDE_MARGIN);
-
         let output = egui::ScrollArea::vertical()
             .id_salt("products_scrollarea")
             .show(ui, |ui| {
-                egui::Grid::new("products_grid")
-                    .num_columns(2)
-                    .spacing([20.0, 10.0])
-                    .max_col_width(col_width)
-                    .min_col_width(col_width)
-                    .striped(false)
-                    .show(ui, |ui| {
-                        let mut count: usize = 0;
+                // The cards, in columns of the same width.
+                tui(ui, ui.scope_id().with("products_grid"))
+                    .reserve_available_width()
+                    .style(card_list_grid_style())
+                    .show(|tui| {
                         for product in products {
-                            render_product_label(app, ui, frame, product.clone());
-                            count += 1;
-                            if count.is_multiple_of(2) {
-                                ui.end_row();
-                            }
+                            tui.ui(|ui| render_product_label(app, ui, product.clone()));
                         }
                     });
             });

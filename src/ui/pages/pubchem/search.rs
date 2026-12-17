@@ -1,25 +1,14 @@
 use crate::elog;
 use crate::ui::app::App;
+use crate::ui::components::card::{field, grid_field};
 use crate::ui::state::Action;
 use crate::utils::{base64_to_egui_texture, first_char};
 use egui::RichText;
 use egui_phosphor_icons::icons;
-use elegance::{Button, ButtonSize};
+use elegance::{Button, ButtonSize, Card};
 use rust_i18n::t;
 
-const PRODUCT_LABEL_INNER_MARGIN: egui::Margin = egui::Margin::symmetric(20, 10);
-const PRODUCT_LABEL_CORNER_RADIUS: f32 = 8.0;
-
 pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-    let widgets = &ui.visuals().widgets;
-    let stroke = widgets.noninteractive.bg_stroke;
-
-    // egui's ui.group does not support margins, so we use a custom frame instead.
-    let custom_group_frame = egui::Frame::new()
-        .inner_margin(PRODUCT_LABEL_INNER_MARGIN)
-        .corner_radius(PRODUCT_LABEL_CORNER_RADIUS)
-        .stroke(egui::Stroke::new(1.0, stroke.color));
-
     ui.vertical_centered(|ui| {
         ui.set_width(300.0);
 
@@ -92,7 +81,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
             egui::ScrollArea::vertical()
                 .id_salt("pubchem_product_scrollarea")
                 .show(ui, |ui| {
-                    custom_group_frame.show(ui, |ui| {
+                    Card::new().show(ui, |ui| {
                         ui.vertical_centered(|ui| {
                             ui.style_mut().spacing.item_spacing.y = 15.0;
 
@@ -112,45 +101,27 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                             }
 
                             if let Some(name) = pubchem_product.name {
-                                ui.horizontal(|ui| {
-                                    ui.label(RichText::new(t!("product_card_name")).italics());
-                                    ui.label(name);
-                                });
+                                grid_field(ui, &t!("product_card_name"), name);
                             }
 
                             if let Some(iupac_name) = pubchem_product.iupac_name {
-                                ui.horizontal_wrapped(|ui| {
-                                    ui.label(
-                                        RichText::new(t!("product_card_iupac_name")).italics(),
-                                    );
-                                    ui.label(iupac_name);
-                                });
+                                field(ui, &t!("product_card_iupac_name"), iupac_name);
                             }
 
                             if let Some(molecular_formula) = pubchem_product.molecular_formula {
-                                ui.horizontal(|ui| {
-                                    ui.label(
-                                        RichText::new(t!("product_card_empirical_formula"))
-                                            .italics(),
-                                    );
-                                    ui.label(molecular_formula);
-                                });
+                                grid_field(
+                                    ui,
+                                    &t!("product_card_empirical_formula"),
+                                    molecular_formula,
+                                );
                             }
 
                             if let Some(cas) = pubchem_product.cas {
-                                ui.horizontal(|ui| {
-                                    ui.label(
-                                        RichText::new(t!("product_card_cas_number")).italics(),
-                                    );
-                                    ui.label(cas);
-                                });
+                                grid_field(ui, &t!("product_card_cas_number"), cas);
                             }
 
                             if let Some(ec) = pubchem_product.ec {
-                                ui.horizontal(|ui| {
-                                    ui.label(RichText::new(t!("product_card_ce_number")).italics());
-                                    ui.label(ec);
-                                });
+                                grid_field(ui, &t!("product_card_ce_number"), ec);
                             }
 
                             if let Some(synonyms) = pubchem_product.synonyms {

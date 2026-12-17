@@ -1,0 +1,71 @@
+//! The search bar of the list pages (entities, people, store locations).
+
+use egui_phosphor_icons::icons;
+use elegance::{Button, ButtonSize};
+use rust_i18n::t;
+
+use crate::utils::first_char;
+
+/// The delay, in seconds, between the last edit of the search and the
+/// search itself.
+const LIST_SEARCH_DEBOUNCE_DELAY: f64 = 0.5;
+
+/// Shows the search bar of a list page: the `total` number of items, the
+/// `search` input with its `hint`, and a button to reset it.
+///
+/// `last_edit` and `action_triggered` keep the time of the last edit and
+/// whether it was searched for, between frames.
+///
+/// Returns whether the list must be fetched again: when the search is reset,
+/// or `LIST_SEARCH_DEBOUNCE_DELAY` after its last edit.
+pub fn list_search_bar(
+    ui: &mut egui::Ui,
+    total: impl std::fmt::Display,
+    hint: &str,
+    search: &mut String,
+    last_edit: &mut f64,
+    action_triggered: &mut bool,
+) -> bool {
+    ui.horizontal(|ui| {
+        let mut fetch = false;
+
+        ui.label(t!("total", total = total));
+
+        ui.add_space(20.0);
+
+        let response = ui.add(egui::TextEdit::singleline(search).hint_text(hint));
+        if ui
+            .add(
+                Button::icon_text(
+                    first_char(&icons::ERASER),
+                    t!("search_form_action_reset_filter").to_string(),
+                )
+                .size(ButtonSize::Small),
+            )
+            .clicked()
+        {
+            search.clear();
+            fetch = true;
+        }
+
+        let ctx = ui.ctx();
+        let now = ctx.input(|i| i.time);
+
+        // Detect changes.
+        if response.changed() {
+            *last_edit = now;
+            *action_triggered = false;
+        }
+
+        // Debounce logic.
+        if !*action_triggered && (now - *last_edit) >= LIST_SEARCH_DEBOUNCE_DELAY {
+            *action_triggered = true;
+            fetch = true;
+        }
+
+        ctx.request_repaint();
+
+        fetch
+    })
+    .inner
+}

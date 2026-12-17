@@ -1,0 +1,118 @@
+//! Shared building blocks of the product and storage cards.
+
+use egui::{RichText, WidgetText};
+use egui_phosphor_icons::icons;
+use egui_taffy::taffy::{
+    self,
+    prelude::{TaffyAuto, flex, length, line},
+};
+use elegance::Button;
+
+use crate::utils::first_char;
+
+/// The horizontal gap between the columns of a card summary grid.
+const CARD_SUMMARY_GRID_COLUMN_GAP: f32 = 40.0;
+
+/// The number of columns of the card lists.
+const CARD_LIST_COLUMNS: usize = 2;
+/// The horizontal gap between the columns of a card list.
+const CARD_LIST_COLUMN_GAP: f32 = 20.0;
+/// The vertical gap between the rows of a card list.
+const CARD_LIST_ROW_GAP: f32 = 10.0;
+
+/// Shows the button that expands (+) or shrinks (-) the card `id`, and
+/// updates the `cards_shown` ids when it is clicked.
+pub fn card_toggle(ui: &mut egui::Ui, cards_shown: &mut Vec<u64>, id: u64, outline: bool) {
+    let shown = cards_shown.contains(&id);
+    let icon = if shown { &icons::MINUS } else { &icons::PLUS };
+    let mut button = Button::icon(first_char(icon), String::new());
+    if outline {
+        button = button.outline();
+    }
+    if ui.add(button).clicked() {
+        if shown {
+            cards_shown.retain(|shown_id| *shown_id != id);
+        } else {
+            cards_shown.push(id);
+        }
+    }
+}
+
+/// The `egui_taffy` style of a card summary grid: a first column sized to the
+/// expand button, followed by `columns` sized in proportion to their weight.
+/// The columns do not depend on their content, so the summary grids of the
+/// cards of a list line up.
+pub fn card_summary_grid_style(columns: &[f32]) -> taffy::Style {
+    let mut grid_template_columns = vec![TaffyAuto::AUTO];
+    grid_template_columns.extend(columns.iter().map(|weight| flex(*weight)));
+    taffy::Style {
+        display: taffy::Display::Grid,
+        grid_template_columns,
+        gap: taffy::Size {
+            width: length(CARD_SUMMARY_GRID_COLUMN_GAP),
+            height: length(0.0),
+        },
+        size: taffy::Size {
+            width: taffy::Dimension::percent(1.0),
+            height: taffy::Dimension::auto(),
+        },
+        align_items: taffy::AlignItems::CENTER,
+        ..Default::default()
+    }
+}
+
+/// The `egui_taffy` style of a card list: equal columns filling the available
+/// width, each card taking the width of its column.
+pub fn card_list_grid_style() -> taffy::Style {
+    taffy::Style {
+        display: taffy::Display::Grid,
+        grid_template_columns: vec![flex(1.0); CARD_LIST_COLUMNS],
+        gap: taffy::Size {
+            width: length(CARD_LIST_COLUMN_GAP),
+            height: length(CARD_LIST_ROW_GAP),
+        },
+        size: taffy::Size {
+            width: taffy::Dimension::percent(1.0),
+            height: taffy::Dimension::auto(),
+        },
+        align_items: taffy::AlignItems::START,
+        justify_items: taffy::AlignItems::STRETCH,
+        ..Default::default()
+    }
+}
+
+/// The `egui_taffy` style of a card summary grid cell, placed at `row` and
+/// `column` (from 1), so that a missing field leaves its cell empty.
+pub fn card_summary_grid_cell(row: i16, column: i16) -> taffy::Style {
+    taffy::Style {
+        grid_row: line(row),
+        grid_column: line(column),
+        ..Default::default()
+    }
+}
+
+/// Shows a card field: its name in italics, followed by its value.
+pub fn field(ui: &mut egui::Ui, name: &str, value: impl Into<WidgetText>) {
+    ui.horizontal_wrapped(|ui| {
+        ui.label(RichText::new(name).italics());
+        ui.label(value);
+    });
+}
+
+/// Shows a card field on a single line, sized to its content: a wrapped
+/// field takes the width the grid gives it, and squeezes its value there.
+pub fn grid_field(ui: &mut egui::Ui, name: &str, value: impl Into<WidgetText>) {
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(name).italics());
+        ui.label(value);
+    });
+}
+
+/// Shows an optional text field of a card, when it is set and not empty.
+pub fn optional_field(ui: &mut egui::Ui, name: &str, value: Option<String>) {
+    if let Some(value) = value
+        && !value.is_empty()
+    {
+        field(ui, name, value);
+    }
+}

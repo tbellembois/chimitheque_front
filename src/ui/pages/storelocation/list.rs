@@ -1,6 +1,6 @@
 use crate::{
     types::{GenericOrder, StoreLocationsOrderBy},
-    ui::{app::App, state::Action},
+    ui::{app::App, components::listsearch::list_search_bar, state::Action},
     utils::{first_char, html_color_to_egui},
 };
 use egui::RichText;
@@ -43,69 +43,31 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         if let Ok(maybe_store_locations_and_count) = app.get_store_locations_and_count()
             && let Some((store_locations, count)) = maybe_store_locations_and_count
         {
-            // let list_rec = app.state.search_rect;
-            let list_rec = app.state.central_panel_rect;
-
-            // ui.scope_builder(egui::UiBuilder::new().max_rect(list_rec), |ui| {
-            ui.horizontal(|ui| {
-                ui.label(t!("total", total = count));
-
-                ui.add_space(20.0);
-
-                let response = ui.add(
-                    egui::TextEdit::singleline(&mut app.store_location_state.search_store_location)
-                        .hint_text(t!("storelocation_search_hint")),
-                );
-                if ui
-                    .add(
-                        Button::icon_text(
-                            first_char(&icons::ERASER),
-                            t!("search_form_action_reset_filter").to_string(),
-                        )
-                        .size(ButtonSize::Small),
-                    )
-                    .clicked()
-                {
-                    app.store_location_state.search_store_location = String::new();
-                    app.state.action.push_back(Action::GetStorelocations);
-                }
-
-                let ctx = ui.ctx();
-                let now = ctx.input(|i| i.time);
-
-                // Detect changes.
-                if response.changed() {
-                    app.store_location_state.search_store_location_last_edit = now;
-                    app.store_location_state
-                        .search_store_location_action_triggered = false;
-                }
-
-                // Debounce logic.
-                if !app
+            if list_search_bar(
+                ui,
+                count,
+                &t!("storelocation_search_hint"),
+                &mut app.store_location_state.search_store_location,
+                &mut app.store_location_state.search_store_location_last_edit,
+                &mut app
                     .store_location_state
-                    .search_store_location_action_triggered
-                    && (now - app.store_location_state.search_store_location_last_edit) >= 0.5
-                {
-                    app.store_location_state
-                        .search_store_location_action_triggered = true;
-
-                    app.state.action.push_back(Action::GetStorelocations);
-                }
-
-                ctx.request_repaint();
-            });
+                    .search_store_location_action_triggered,
+            ) {
+                app.state.action.push_back(Action::GetStorelocations);
+            }
 
             ui.add_space(20.0);
 
+            let available_width = ui.available_width();
             let available_height = ui.available_height();
             let table = TableBuilder::new(ui)
                 .striped(true)
                 .resizable(false)
                 .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
-                .column(Column::exact(list_rec.width() * 25.0 / 100.0))
-                .column(Column::exact(list_rec.width() * 50.0 / 100.0))
-                .column(Column::exact(list_rec.width() * 20.0 / 100.0))
-                .column(Column::exact(list_rec.width() * 5.0 / 100.0))
+                .column(Column::exact(available_width * 25.0 / 100.0))
+                .column(Column::remainder())
+                .column(Column::exact(available_width * 20.0 / 100.0))
+                .column(Column::auto())
                 .min_scrolled_height(0.0)
                 .max_scroll_height(available_height);
 
@@ -233,7 +195,6 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                         });
                     }
                 });
-            // });
         }
     });
 }

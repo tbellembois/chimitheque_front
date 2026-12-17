@@ -1,22 +1,18 @@
 use chimitheque_types::storage::Storage;
-use egui::{RichText, TextBuffer, Vec2};
+use egui::{RichText, TextBuffer};
 use egui_phosphor_icons::icons;
-use elegance::{Button, Card};
+use egui_taffy::{TuiBuilderLogic, tui};
+use elegance::Card;
 use rust_i18n::t;
 
 use crate::ui::app::App;
-use crate::utils::first_char;
+use crate::ui::components::card::{
+    card_summary_grid_cell, card_summary_grid_style, card_toggle, grid_field,
+};
 
-pub fn render_storage_label(
-    app: &mut App,
-    ui: &mut egui::Ui,
-    _frame: &mut eframe::Frame,
-    storage: Storage,
-) {
-    let storage_card_shown = app
-        .storage_state
-        .storage_cards_shown
-        .contains(&storage.storage_id.unwrap_or_default());
+pub fn render_storage_label(app: &mut App, ui: &mut egui::Ui, storage: Storage) {
+    let storage_id = storage.storage_id.unwrap_or_default();
+    let storage_card_shown = app.storage_state.storage_cards_shown.contains(&storage_id);
 
     let hint_color = ui.visuals().weak_text_color.unwrap_or_else(|| {
         let text_color = ui.visuals().text_color();
@@ -44,228 +40,73 @@ pub fn render_storage_label(
                 }
             });
 
-            egui::Grid::new(format!(
-                "storage_label_grid_{}",
-                storage.storage_id.unwrap_or_default()
-            ))
-            .num_columns(6)
-            .striped(false)
-            .spacing(Vec2 { x: 40.0, y: 0.0 })
-            .show(ui, |ui| {
-                if storage_card_shown {
-                    if ui
-                        .add(Button::icon(first_char(&icons::MINUS), String::new()).outline())
-                        .clicked()
-                    {
-                        app.storage_state
-                            .storage_cards_shown
-                            .retain(|id| *id != storage.storage_id.unwrap_or_default());
-                    }
-                } else if ui
-                    .add(Button::icon(first_char(&icons::PLUS), String::new()).outline())
-                    .clicked()
-                {
-                    app.storage_state
-                        .storage_cards_shown
-                        .push(storage.storage_id.unwrap_or_default());
-                }
+            // The summary fields, in a grid with the same columns in every
+            // card, so that the cards of the list line up: batch number,
+            // barecode, store location, quantity and modification date.
+            tui(ui, ui.scope_id().with(("storage_label_grid", storage_id)))
+                .reserve_available_width()
+                .style(card_summary_grid_style(&[1.0, 1.0, 2.0, 1.0, 1.0]))
+                .show(|tui| {
+                    tui.style(card_summary_grid_cell(1, 1)).ui(|ui| {
+                        card_toggle(
+                            ui,
+                            &mut app.storage_state.storage_cards_shown,
+                            storage_id,
+                            true,
+                        );
+                    });
 
-                ui.horizontal(|ui| {
                     if let Some(storage_batch_number) = storage.storage_batch_number
                         && !storage_batch_number.is_empty()
                     {
-                        ui.label(
-                            RichText::new(format!("{}: ", t!("storage_label_batch_number")))
-                                .italics(),
-                        );
-                        ui.label(RichText::new(storage_batch_number));
-                    } else {
-                        ui.label("");
+                        tui.style(card_summary_grid_cell(1, 2)).ui(|ui| {
+                            grid_field(ui, &t!("storage_label_batch_number"), storage_batch_number);
+                        });
                     }
-                });
 
-                ui.horizontal(|ui| {
                     if let Some(storage_barecode) = storage.storage_barecode
                         && !storage_barecode.is_empty()
                     {
-                        ui.label(
-                            RichText::new(format!("{}: ", t!("storage_label_barecode"))).italics(),
-                        );
-                        ui.label(RichText::new(storage_barecode));
-                    } else {
-                        ui.label("");
+                        tui.style(card_summary_grid_cell(1, 3)).ui(|ui| {
+                            grid_field(ui, &t!("storage_label_barecode"), storage_barecode);
+                        });
                     }
+
+                    tui.style(card_summary_grid_cell(1, 4)).ui(|ui| {
+                        ui.label(storage.store_location.store_location_name);
+                    });
+
+                    if let Some(quantity) = storage.storage_quantity {
+                        tui.style(card_summary_grid_cell(1, 5)).ui(|ui| {
+                            ui.label(format!(
+                                "{} {}",
+                                quantity,
+                                storage.unit_quantity.unwrap_or_default().unit_label
+                            ));
+                        });
+                    }
+
+                    tui.style(card_summary_grid_cell(1, 6)).ui(|ui| {
+                        ui.label(
+                            storage
+                                .storage_modification_date
+                                .format(t!("date_format").as_str())
+                                .to_string(),
+                        );
+                    });
                 });
-
-                ui.label(storage.store_location.store_location_name);
-
-                if let Some(quantity) = storage.storage_quantity {
-                    ui.label(format!(
-                        "{} {}",
-                        quantity,
-                        storage.unit_quantity.unwrap_or_default().unit_label
-                    ));
-                } else {
-                    ui.label("");
-                }
-
-                ui.label(
-                    storage
-                        .storage_modification_date
-                        .format(t!("date_format").as_str())
-                        .to_string(),
-                );
-
-                ui.end_row();
-            });
 
             if storage_card_shown {
                 ui.separator();
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label("les actions");
+                    ui.label(t!("storage_label_actions"));
                 });
 
                 ui.separator();
 
-                ui.label("les autres infos");
+                ui.label(t!("storage_label_details"));
             }
         });
     });
-
-    //     custom_group_frame.show(ui, |ui| {
-    //         TableBuilder::new(ui)
-    //             .column(Column::exact(storage_label_plus_width))
-    //             .column(Column::exact(
-    //                 available_space_for_dyn_cols_in_percent * 40.0,
-    //             ))
-    //             .column(Column::exact(
-    //                 available_space_for_dyn_cols_in_percent * 40.0,
-    //             ))
-    //             .column(Column::exact(
-    //                 available_space_for_dyn_cols_in_percent * 10.0,
-    //             ))
-    //             .column(Column::exact(
-    //                 available_space_for_dyn_cols_in_percent * 10.0,
-    //             ))
-    //             .column(Column::exact(storage_label_action_width))
-    //             .id_salt(format!(
-    //                 "{}_storage_label",
-    //                 storage.storage_id.unwrap_or_default()
-    //             ))
-    //             .body(|mut body| {
-    //                 body.row(70.0, |mut row| {
-    //                     row.col(|ui| {
-    //                         if storage_card_shown {
-    //                             if button_with_icon(ui, icons::MINUS.regular().text(), &Size::Medium)
-    //                                 .clicked()
-    //                             {
-    //                                 app.storage_state
-    //                                     .storage_cards_shown
-    //                                     .retain(|id| *id != storage.storage_id.unwrap_or_default());
-    //                             }
-    //                         } else if button_with_icon(ui, icons::PLUS.regular().text(), &Size::Medium)
-    //                             .clicked()
-    //                         {
-    //                             app.storage_state
-    //                                 .storage_cards_shown
-    //                                 .push(storage.storage_id.unwrap_or_default());
-    //                         }
-    //                     });
-    //
-    //                     row.col(|ui| {
-    //                         ui.horizontal(|ui| {
-    //                             ui.label(storage.product.name.name_label);
-    //
-    //                             if storage.storage_archive {
-    //                                 ui.label(
-    //                                     RichText::new(format!(
-    //                                         "{} {}",
-    //                                         icons::ARCHIVE.fill().text(),
-    //                                         t!("storage_card_archive")
-    //                                     ))
-    //                                     .color(hint_color),
-    //                                 );
-    //                             }
-    //                         });
-    //
-    //                         ui.horizontal(|ui| {
-    //                             if let Some(storage_batch_number) = storage.storage_batch_number
-    //                                 && !storage_batch_number.is_empty()
-    //                             {
-    //                                 ui.label(
-    //                                     RichText::new(format!(
-    //                                         "{}: ",
-    //                                         t!("storage_label_batch_number")
-    //                                     ))
-    //                                     .italics(),
-    //                                 );
-    //                                 ui.label(RichText::new(storage_batch_number));
-    //                             }
-    //                         });
-    //
-    //                         ui.horizontal(|ui| {
-    //                             if let Some(storage_barecode) = storage.storage_barecode
-    //                                 && !storage_barecode.is_empty()
-    //                             {
-    //                                 ui.label(
-    //                                     RichText::new(format!("{}: ", t!("storage_label_barecode")))
-    //                                         .italics(),
-    //                                 );
-    //                                 ui.label(RichText::new(storage_barecode));
-    //                             }
-    //                         });
-    //                     });
-    //
-    //                     row.col(|ui| {
-    //                         ui.label(storage.store_location.store_location_name);
-    //                     });
-    //
-    //                     row.col(|ui| {
-    //                         if let Some(quantity) = storage.storage_quantity {
-    //                             ui.label(format!(
-    //                                 "{} {}",
-    //                                 quantity,
-    //                                 storage.unit_quantity.unwrap_or_default().unit_label
-    //                             ));
-    //                         }
-    //                     });
-    //
-    //                     row.col(|ui| {
-    //                         ui.label(
-    //                             storage
-    //                                 .storage_modification_date
-    //                                 .format(t!("date_format").as_str())
-    //                                 .to_string(),
-    //                         );
-    //                     });
-    //
-    //                     row.col(|ui| {
-    //                         if storage_card_actions_shown {
-    //                             if button_with_icon(
-    //                                 ui,
-    //                                 icons::DOTS_THREE_CIRCLE.regular().text(),
-    //                                 &Size::Medium,
-    //                             )
-    //                             .clicked()
-    //                             {
-    //                                 app.storage_state
-    //                                     .storage_cards_actions_shown
-    //                                     .retain(|id| *id != storage.storage_id.unwrap_or_default());
-    //                             }
-    //                         } else if button_with_icon(
-    //                             ui,
-    //                             icons::DOTS_THREE_CIRCLE_VERTICAL.regular().text(),
-    //                             &Size::Medium,
-    //                         )
-    //                         .clicked()
-    //                         {
-    //                             app.storage_state
-    //                                 .storage_cards_actions_shown
-    //                                 .push(storage.storage_id.unwrap_or_default());
-    //                         }
-    //                     });
-    //                 });
-    //             });
-    //     });
 }

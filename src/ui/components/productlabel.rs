@@ -1,24 +1,21 @@
 use base64::{Engine, engine::general_purpose::STANDARD};
 use chimitheque_types::{product::Product, producttype::ProductType, unit::Unit};
-use egui::{RichText, Vec2, WidgetText};
+use egui::{RichText, Vec2};
 use egui_phosphor_icons::icons;
+use egui_taffy::{TuiBuilderLogic, tui};
 use elegance::{Badge, BadgeTone, Button, Card, Theme};
 use rust_i18n::t;
 
 use crate::ui::app::App;
+use crate::ui::components::card::{
+    card_summary_grid_cell, card_summary_grid_style, card_toggle, field, grid_field, optional_field,
+};
 use crate::ui::state::Page;
 use crate::utils::first_char;
 
-pub fn render_product_label(
-    app: &mut App,
-    ui: &mut egui::Ui,
-    _frame: &mut eframe::Frame,
-    product: Product,
-) {
-    let product_card_shown = app
-        .product_state
-        .product_cards_shown
-        .contains(&product.product_id.unwrap_or_default());
+pub fn render_product_label(app: &mut App, ui: &mut egui::Ui, product: Product) {
+    let product_id = product.product_id.unwrap_or_default();
+    let product_card_shown = app.product_state.product_cards_shown.contains(&product_id);
 
     Card::new().show(ui, |ui| {
         ui.vertical(|ui| {
@@ -30,79 +27,62 @@ pub fn render_product_label(
                 .wrap_mode(egui::TextWrapMode::Truncate),
             );
 
-            egui::Grid::new(format!(
-                "product_label_grid_{}",
-                product.product_id.unwrap_or_default()
-            ))
-            .num_columns(3)
-            .striped(false)
-            .spacing(Vec2 { x: 40.0, y: 0.0 })
-            .show(ui, |ui| {
-                // Button to toggle the product card shown state.
-                if product_card_shown {
-                    if ui
-                        .add(Button::icon(first_char(&icons::MINUS), String::new()))
-                        .clicked()
+            // The summary fields, in a grid with the same columns in every
+            // card, so that the cards of the list line up.
+            tui(ui, ui.scope_id().with(("product_label_grid", product_id)))
+                .reserve_available_width()
+                .style(card_summary_grid_style(&[1.0, 1.0]))
+                .show(|tui| {
+                    // Button to toggle the product card shown state.
+                    tui.style(card_summary_grid_cell(1, 1)).ui(|ui| {
+                        card_toggle(
+                            ui,
+                            &mut app.product_state.product_cards_shown,
+                            product_id,
+                            false,
+                        );
+                    });
+
+                    // Product empirical formula label.
+                    if let Some(empirical_formula) = &product.empirical_formula {
+                        tui.style(card_summary_grid_cell(1, 2)).ui(|ui| {
+                            grid_field(
+                                ui,
+                                &t!("product_card_empirical_formula"),
+                                empirical_formula.empirical_formula_label.clone(),
+                            );
+                        });
+                    }
+
+                    // Product cas number label.
+                    if let Some(cas_number) = &product.cas_number {
+                        tui.style(card_summary_grid_cell(1, 3)).ui(|ui| {
+                            grid_field(
+                                ui,
+                                &t!("product_card_cas_number"),
+                                cas_number.cas_number_label.clone(),
+                            );
+                        });
+                    }
+
+                    // Number of storages.
+                    if let Some(product_sc) = product.product_sc
+                        && product_sc > 0
                     {
-                        app.product_state
-                            .product_cards_shown
-                            .retain(|id| *id != product.product_id.unwrap_or_default());
+                        tui.style(card_summary_grid_cell(2, 2)).ui(|ui| {
+                            grid_field(ui, &t!("product_label_storages"), product_sc.to_string());
+                        });
                     }
-                } else if ui
-                    .add(Button::icon(first_char(&icons::PLUS), String::new()))
-                    .clicked()
-                {
-                    app.product_state
-                        .product_cards_shown
-                        .push(product.product_id.unwrap_or_default());
-                }
 
-                // Product empirical formula label.
-                if let Some(empirical_formula) = &product.empirical_formula {
-                    grid_field(
-                        ui,
-                        &t!("product_card_empirical_formula"),
-                        empirical_formula.empirical_formula_label.clone(),
-                    );
-                } else {
-                    ui.label("");
-                }
-
-                // Product cas number label.
-                if let Some(cas_number) = &product.cas_number {
-                    grid_field(
-                        ui,
-                        &t!("product_card_cas_number"),
-                        cas_number.cas_number_label.clone(),
-                    );
-                } else {
-                    ui.label("");
-                }
-
-                ui.end_row();
-
-                ui.label("");
-
-                if let Some(product_sc) = product.product_sc {
-                    if product_sc > 0 {
-                        grid_field(ui, &t!("product_label_storages"), product_sc.to_string());
-                    } else {
-                        ui.label("");
+                    // Store locations.
+                    if let Some(product_sl) = &product.product_sl
+                        && !product_sl.is_empty()
+                    {
+                        tui.style(card_summary_grid_cell(2, 3)).ui(|ui| {
+                            ui.add(Badge::new(product_sl.as_str(), BadgeTone::Neutral));
+                        });
                     }
-                } else {
-                    ui.label("");
-                }
-
-                if let Some(product_sl) = &product.product_sl
-                    && !product_sl.is_empty()
-                {
-                    ui.add(Badge::new(product_sl.as_str(), BadgeTone::Neutral));
-                } else {
-                    ui.label("");
-                }
-
-                ui.end_row();
-            });
+                });
 
             if product_card_shown {
                 ui.separator();
@@ -118,12 +98,7 @@ pub fn render_product_label(
                         &app.permissions.clone(),
                     ) && ui
                         .add(Button::icon_text(
-                            icons::PACKAGE
-                                .fill()
-                                .text()
-                                .chars()
-                                .next()
-                                .unwrap_or_default(),
+                            first_char(&icons::PACKAGE),
                             t!("product_label_action_storages").to_string(),
                         ))
                         .clicked()
@@ -138,12 +113,7 @@ pub fn render_product_label(
                         &app.permissions.clone(),
                     ) && ui
                         .add(Button::icon_text(
-                            icons::BOX_ARROW_DOWN
-                                .fill()
-                                .text()
-                                .chars()
-                                .next()
-                                .unwrap_or_default(),
+                            first_char(&icons::BOX_ARROW_DOWN),
                             t!("product_label_action_store").to_string(),
                         ))
                         .clicked()
@@ -159,12 +129,7 @@ pub fn render_product_label(
                         &app.permissions.clone(),
                     ) && ui
                         .add(Button::icon_text(
-                            icons::PENCIL
-                                .fill()
-                                .text()
-                                .chars()
-                                .next()
-                                .unwrap_or_default(),
+                            first_char(&icons::PENCIL),
                             t!("product_label_action_edit").to_string(),
                         ))
                         .clicked()
@@ -181,12 +146,7 @@ pub fn render_product_label(
                         &app.permissions.clone(),
                     ) && ui
                         .add(Button::icon_text(
-                            icons::BOOKMARK
-                                .fill()
-                                .text()
-                                .chars()
-                                .next()
-                                .unwrap_or_default(),
+                            first_char(&icons::BOOKMARK),
                             t!("product_label_action_bookmark").to_string(),
                         ))
                         .clicked()
@@ -201,12 +161,7 @@ pub fn render_product_label(
                         &app.permissions.clone(),
                     ) && ui
                         .add(Button::icon_text(
-                            icons::STACK
-                                .fill()
-                                .text()
-                                .chars()
-                                .next()
-                                .unwrap_or_default(),
+                            first_char(&icons::STACK),
                             t!("product_label_action_stock").to_string(),
                         ))
                         .clicked()
@@ -222,11 +177,7 @@ pub fn render_product_label(
                 // the list fields, so that all the fields are evenly spaced.
                 ui.spacing_mut().interact_size.y = 0.0;
 
-                field(
-                    ui,
-                    &t!("product_card_product_id"),
-                    product.product_id.unwrap_or_default().to_string(),
-                );
+                field(ui, &t!("product_card_product_id"), product_id.to_string());
 
                 optional_field(
                     ui,
@@ -436,10 +387,7 @@ pub fn render_product_label(
                         );
                         ui.add(
                             egui::Image::from_bytes(
-                                format!(
-                                    "bytes://product_twod_formula_{}",
-                                    product.product_id.unwrap_or_default()
-                                ),
+                                format!("bytes://product_twod_formula_{product_id}"),
                                 bytes,
                             )
                             .fit_to_exact_size(Vec2::splat(150.0)),
@@ -527,32 +475,6 @@ pub fn render_product_label(
             }
         });
     });
-}
-
-/// Shows a product field: its name in italics, followed by its value.
-fn field(ui: &mut egui::Ui, name: &str, value: impl Into<WidgetText>) {
-    ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new(name).italics());
-        ui.label(value);
-    });
-}
-
-/// Shows a product field on a single line, sized to its content: a wrapped
-/// field takes the width the grid gives it, and squeezes its value there.
-fn grid_field(ui: &mut egui::Ui, name: &str, value: impl Into<WidgetText>) {
-    ui.horizontal(|ui| {
-        ui.label(RichText::new(name).italics());
-        ui.label(value);
-    });
-}
-
-/// Shows an optional text field of a product, when it is set and not empty.
-fn optional_field(ui: &mut egui::Ui, name: &str, value: Option<String>) {
-    if let Some(value) = value
-        && !value.is_empty()
-    {
-        field(ui, name, value);
-    }
 }
 
 /// Shows an optional link of a product, when it is set and not empty.
