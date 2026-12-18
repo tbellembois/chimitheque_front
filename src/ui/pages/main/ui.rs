@@ -8,7 +8,7 @@ use crate::{
     },
 };
 use egui::{Margin, Rect, RichText, TextBuffer};
-use egui_phosphor_icons::icons;
+use egui_phosphor::regular as icons;
 use elegance::{Button, Card, Popover, PopoverSide, TabBar, Theme, ThemeSwitcher};
 use rust_i18n::t;
 
@@ -57,10 +57,10 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
 
                 // Interface size.
                 Card::new().heading(t!("interface_size")).show(ui, |ui| {
-                    if ui.add(Button::new(icons::MINUS.regular())).clicked() {
+                    if ui.add(Button::new(icons::MINUS)).clicked() {
                         app.state.zoom_factor -= 0.1;
                     }
-                    if ui.add(Button::new(icons::PLUS.regular())).clicked() {
+                    if ui.add(Button::new(icons::PLUS)).clicked() {
                         app.state.zoom_factor += 0.1;
                     }
                 });
@@ -76,7 +76,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
                     if let Ok(maybe_version_info) = &app.get_version_info()
                         && let Some(version_info) = maybe_version_info
                     {
-                        let trigger = ui.add(Button::new(icons::INFO.regular()));
+                        let trigger = ui.add(Button::new(icons::INFO));
 
                         Popover::new(t!("version"))
                             .side(PopoverSide::Left)
@@ -111,8 +111,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
             ui.horizontal(|ui| {
                 // Logo.
                 ui.add(egui::Label::new(
-                    icons::COPYRIGHT
-                        .regular()
+                    RichText::new(icons::COPYRIGHT)
                         .color(app.state.active_theme.theme().palette.focus)
                         .size(26.0)
                         .strong(),

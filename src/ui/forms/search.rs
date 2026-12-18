@@ -1,5 +1,5 @@
 use egui::{Color32, Response, Stroke, TextBuffer};
-use egui_phosphor_icons::icons;
+use egui_phosphor::regular as icons;
 use egui_select2::select2::EguiSelect2;
 use egui_taffy::{
     TuiBuilderLogic,
@@ -482,7 +482,7 @@ impl SearchForm {
                             if ui
                                 .add(
                                     Button::icon_text(
-                                        first_char(&icons::LIST_MAGNIFYING_GLASS),
+                                        first_char(icons::LIST_MAGNIFYING_GLASS),
                                         t!("search_form_action_search").to_string(),
                                     )
                                     .size(ButtonSize::Large),
@@ -502,7 +502,7 @@ impl SearchForm {
                             if ui
                                 .add(
                                     Button::icon_text(
-                                        first_char(&icons::ERASER),
+                                        first_char(icons::ERASER),
                                         t!("search_form_action_reset_filter").to_string(),
                                     )
                                     .accent(Accent::Green)
@@ -516,7 +516,7 @@ impl SearchForm {
                             if ui
                                 .add(
                                     Button::icon_text(
-                                        first_char(&icons::ARROWS_IN),
+                                        first_char(icons::ARROWS_IN),
                                         t!("search_form_shrink").to_string(),
                                     )
                                     .accent(Accent::Green)

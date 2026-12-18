@@ -9,7 +9,7 @@ use chimitheque_types::{
     symbol::Symbol, tag::Tag, unit::Unit,
 };
 use egui::{Color32, Response, Stroke, TextBuffer};
-use egui_phosphor_icons::icons;
+use egui_phosphor::regular as icons;
 use egui_select2::select2::{Configuration, EguiSelect2, SelectItem, ValidateNewItemFn};
 use egui_taffy::{
     TuiBuilderLogic,
@@ -978,7 +978,7 @@ impl CreateProductForm {
                                                 ProductType::Chemical,
                                                 format!(
                                                     "{} {}",
-                                                    icons::ATOM.fill().text(),
+                                                    icons::ATOM,
                                                     t!("create_product_form_product_type_chemical")
                                                 ),
                                             )
@@ -991,7 +991,7 @@ impl CreateProductForm {
                                                 ProductType::Biological,
                                                 format!(
                                                     "{} {}",
-                                                    icons::DNA.fill().text(),
+                                                    icons::DNA,
                                                     t!("create_product_form_product_type_biological")
                                                 ),
                                             )
@@ -1004,7 +1004,7 @@ impl CreateProductForm {
                                                 ProductType::Consumable,
                                                 format!(
                                                     "{} {}",
-                                                    icons::PACKAGE.fill().text(),
+                                                    icons::PACKAGE,
                                                     t!("create_product_form_product_type_consumable")
                                                 ),
                                             )
@@ -1052,7 +1052,7 @@ impl CreateProductForm {
                                         // Name, required, and synonyms (all).
                                         tui.style(form_grid_column(1)).ui(|ui| {
                                             ui.horizontal(|ui| {
-                                                ui.label(icons::ASTERISK.regular());
+                                                ui.label(icons::ASTERISK);
                                                 self.create_product_name_widget
                                                     .configuration
                                                     .min_size =
@@ -1256,7 +1256,7 @@ impl CreateProductForm {
                                             // Producer, required, then one of its references, required.
                                             tui.style(form_grid_column(1)).ui(|ui| {
                                                 ui.horizontal(|ui| {
-                                                    ui.label(icons::ASTERISK.regular());
+                                                    ui.label(icons::ASTERISK);
                                                     self.create_product_producer_widget
                                                         .configuration
                                                         .min_size = egui::vec2(ui.available_width(), 0.0);
@@ -1275,7 +1275,7 @@ impl CreateProductForm {
                                             }
                                             tui.ui(|ui| {
                                                 ui.horizontal(|ui| {
-                                                    ui.label(icons::ASTERISK.regular());
+                                                    ui.label(icons::ASTERISK);
                                                     self.create_product_producer_ref_widget
                                                         .configuration
                                                         .min_size = egui::vec2(ui.available_width(), 0.0);
@@ -1422,7 +1422,7 @@ impl CreateProductForm {
                                 ui.with_layout(
                                     egui::Layout::right_to_left(egui::Align::TOP),
                                     |ui| {
-                                        if ui.add(Button::icon_text(first_char(&icons::MAGIC_WAND), t!("create_product_form_action_cancel").to_string()).size(ButtonSize::Large).accent(elegance::Accent::Red))
+                                        if ui.add(Button::icon_text(first_char(icons::MAGIC_WAND), t!("create_product_form_action_cancel").to_string()).size(ButtonSize::Large).accent(elegance::Accent::Red))
                                         .clicked()
                                         {
                                             // Drop the product and go back to all the products.
@@ -1439,7 +1439,7 @@ impl CreateProductForm {
                                         } else {
                                             t!("create_product_form_action_create")
                                         };
-                                        if ui.add(Button::icon_text(first_char(&icons::ERASER), save_label.to_string()).size(ButtonSize::Large))
+                                        if ui.add(Button::icon_text(first_char(icons::ERASER), save_label.to_string()).size(ButtonSize::Large))
                                         .clicked()
                                         {
                                             match validators::product::validate(self.to_product()) {

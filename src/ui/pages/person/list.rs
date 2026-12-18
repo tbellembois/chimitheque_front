@@ -5,7 +5,7 @@ use crate::{
 };
 use egui::RichText;
 use egui_extras::{Column, TableBuilder};
-use egui_phosphor_icons::icons;
+use egui_phosphor::regular as icons;
 use elegance::{Button, ButtonSize};
 use rust_i18n::t;
 
@@ -22,7 +22,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
             ) && ui
                 .add(
                     Button::icon_text(
-                        first_char(&icons::MAGIC_WAND),
+                        first_char(icons::MAGIC_WAND),
                         t!("person_create").to_string(),
                     )
                     .size(ButtonSize::Medium),

@@ -8,7 +8,7 @@ This `rust` crate is the frontend of the [`Chimithèque`](https://github.com/chi
 
 - for select widgets use the `egui_select2` crate
 - for the other widgets or rich textuse the `egui_elegance` crate if possible
-- use icons from the `egui_phosphor_icons` crate
+- use icons from the `egui-phosphor` crate
 - always localize texts using files in the `locales` directory
 - field validators must be in the `ui/validators` directory, one file per field
 

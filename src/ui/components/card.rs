@@ -1,7 +1,7 @@
 //! Shared building blocks of the product and storage cards.
 
 use egui::{RichText, WidgetText};
-use egui_phosphor_icons::icons;
+use egui_phosphor::regular as icons;
 use egui_taffy::taffy::{
     self,
     prelude::{TaffyAuto, flex, length, line},
@@ -24,7 +24,7 @@ const CARD_LIST_ROW_GAP: f32 = 10.0;
 /// updates the `cards_shown` ids when it is clicked.
 pub fn card_toggle(ui: &mut egui::Ui, cards_shown: &mut Vec<u64>, id: u64, outline: bool) {
     let shown = cards_shown.contains(&id);
-    let icon = if shown { &icons::MINUS } else { &icons::PLUS };
+    let icon = if shown { icons::MINUS } else { icons::PLUS };
     let mut button = Button::icon(first_char(icon), String::new());
     if outline {
         button = button.outline();

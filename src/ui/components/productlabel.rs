@@ -1,7 +1,7 @@
 use base64::{Engine, engine::general_purpose::STANDARD};
 use chimitheque_types::{product::Product, producttype::ProductType, unit::Unit};
 use egui::{RichText, Vec2};
-use egui_phosphor_icons::icons;
+use egui_phosphor::regular as icons;
 use egui_taffy::{TuiBuilderLogic, tui};
 use elegance::{Badge, BadgeTone, Button, Card, Theme};
 use rust_i18n::t;
@@ -98,7 +98,7 @@ pub fn render_product_label(app: &mut App, ui: &mut egui::Ui, product: Product) 
                         &app.permissions.clone(),
                     ) && ui
                         .add(Button::icon_text(
-                            first_char(&icons::PACKAGE),
+                            first_char(icons::PACKAGE),
                             t!("product_label_action_storages").to_string(),
                         ))
                         .clicked()
@@ -113,7 +113,7 @@ pub fn render_product_label(app: &mut App, ui: &mut egui::Ui, product: Product) 
                         &app.permissions.clone(),
                     ) && ui
                         .add(Button::icon_text(
-                            first_char(&icons::BOX_ARROW_DOWN),
+                            first_char(icons::BOX_ARROW_DOWN),
                             t!("product_label_action_store").to_string(),
                         ))
                         .clicked()
@@ -129,7 +129,7 @@ pub fn render_product_label(app: &mut App, ui: &mut egui::Ui, product: Product) 
                         &app.permissions.clone(),
                     ) && ui
                         .add(Button::icon_text(
-                            first_char(&icons::PENCIL),
+                            first_char(icons::PENCIL),
                             t!("product_label_action_edit").to_string(),
                         ))
                         .clicked()
@@ -146,7 +146,7 @@ pub fn render_product_label(app: &mut App, ui: &mut egui::Ui, product: Product) 
                         &app.permissions.clone(),
                     ) && ui
                         .add(Button::icon_text(
-                            first_char(&icons::BOOKMARK),
+                            first_char(icons::BOOKMARK),
                             t!("product_label_action_bookmark").to_string(),
                         ))
                         .clicked()
@@ -161,7 +161,7 @@ pub fn render_product_label(app: &mut App, ui: &mut egui::Ui, product: Product) 
                         &app.permissions.clone(),
                     ) && ui
                         .add(Button::icon_text(
-                            first_char(&icons::STACK),
+                            first_char(icons::STACK),
                             t!("product_label_action_stock").to_string(),
                         ))
                         .clicked()

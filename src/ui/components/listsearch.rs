@@ -1,6 +1,6 @@
 //! The search bar of the list pages (entities, people, store locations).
 
-use egui_phosphor_icons::icons;
+use egui_phosphor::regular as icons;
 use elegance::{Button, ButtonSize};
 use rust_i18n::t;
 
@@ -37,7 +37,7 @@ pub fn list_search_bar(
         if ui
             .add(
                 Button::icon_text(
-                    first_char(&icons::ERASER),
+                    first_char(icons::ERASER),
                     t!("search_form_action_reset_filter").to_string(),
                 )
                 .size(ButtonSize::Small),

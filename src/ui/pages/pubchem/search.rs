@@ -4,7 +4,7 @@ use crate::ui::components::card::{field, grid_field};
 use crate::ui::state::Action;
 use crate::utils::{base64_to_egui_texture, first_char};
 use egui::RichText;
-use egui_phosphor_icons::icons;
+use egui_phosphor::regular as icons;
 use elegance::{Button, ButtonSize, Card};
 use rust_i18n::t;
 
@@ -28,7 +28,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
             if ui
                 .add(
                     Button::icon_text(
-                        first_char(&icons::MAGNIFYING_GLASS),
+                        first_char(icons::MAGNIFYING_GLASS),
                         t!("pubchem_action_search").to_string(),
                     )
                     .size(ButtonSize::Small),
@@ -62,7 +62,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
             && ui
                 .add(
                     Button::icon_text(
-                        first_char(&icons::MAGNIFYING_GLASS),
+                        first_char(icons::MAGNIFYING_GLASS),
                         t!("search_pubchem_results_expand").to_string(),
                     )
                     .outline()

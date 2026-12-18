@@ -1,6 +1,6 @@
 use chimitheque_types::storage::Storage;
 use egui::{RichText, TextBuffer};
-use egui_phosphor_icons::icons;
+use egui_phosphor::regular as icons;
 use egui_taffy::{TuiBuilderLogic, tui};
 use elegance::Card;
 use rust_i18n::t;
@@ -32,7 +32,7 @@ pub fn render_storage_label(app: &mut App, ui: &mut egui::Ui, storage: Storage) 
                     ui.label(
                         RichText::new(format!(
                             "{} {}",
-                            icons::ARCHIVE.fill().text(),
+                            icons::ARCHIVE,
                             t!("storage_card_archive")
                         ))
                         .color(hint_color),

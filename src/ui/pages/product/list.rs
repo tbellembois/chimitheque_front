@@ -1,5 +1,5 @@
 use egui::RichText;
-use egui_phosphor_icons::icons;
+use egui_phosphor::regular as icons;
 use egui_taffy::{TuiBuilderLogic, tui};
 use elegance::{Accent, Button, ButtonSize};
 use rust_i18n::t;
@@ -30,7 +30,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                 ) && ui
                     .add(
                         Button::icon_text(
-                            first_char(&icons::MAGIC_WAND),
+                            first_char(icons::MAGIC_WAND),
                             t!("product_create").to_string(),
                         )
                         .size(ButtonSize::Medium),
@@ -53,7 +53,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                 ) && ui
                     .add(
                         Button::icon_text(
-                            first_char(&icons::PACKAGE),
+                            first_char(icons::PACKAGE),
                             t!("switch_to_storage_view").to_string(),
                         )
                         .size(ButtonSize::Medium),
@@ -66,7 +66,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
 
                 if ui
                     .add(
-                        Button::icon_text(first_char(&icons::EXPORT), t!("export").to_string())
+                        Button::icon_text(first_char(icons::EXPORT), t!("export").to_string())
                             .size(ButtonSize::Medium),
                     )
                     .clicked()
@@ -80,7 +80,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                     && ui
                         .add(
                             Button::icon_text(
-                                first_char(&icons::ARROWS_OUT),
+                                first_char(icons::ARROWS_OUT),
                                 t!("search_form_expand").to_string(),
                             )
                             .accent(Accent::Green)

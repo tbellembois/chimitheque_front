@@ -5,7 +5,7 @@ use crate::{
 };
 use egui::RichText;
 use egui_extras::{Column, TableBuilder};
-use egui_phosphor_icons::icons;
+use egui_phosphor::regular as icons;
 use elegance::{Button, ButtonSize};
 use rust_i18n::t;
 
@@ -27,7 +27,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
             ) && ui
                 .add(
                     Button::icon_text(
-                        first_char(&icons::MAGIC_WAND),
+                        first_char(icons::MAGIC_WAND),
                         t!("storelocation_create").to_string(),
                     )
                     .size(ButtonSize::Medium),
@@ -137,7 +137,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                                             let color =
                                                 html_color_to_egui(color).unwrap_or_default();
                                             ui.label(
-                                                RichText::new(icons::PAINT_BUCKET.fill().text())
+                                                RichText::new(icons::PAINT_BUCKET)
                                                     .color(color),
                                             );
                                         }
@@ -175,7 +175,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                                         if !store_location.store_location_can_store {
                                             ui.label(RichText::new(format!(
                                                 "{}{}",
-                                                icons::X.fill().text(),
+                                                icons::X,
                                                 t!("storelocation_cannotstore"),
                                             )));
                                         }

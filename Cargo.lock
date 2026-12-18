@@ -779,8 +779,8 @@ dependencies = [
  "eframe",
  "egui",
  "egui-elegance",
+ "egui-phosphor",
  "egui_extras",
- "egui_phosphor_icons",
  "egui_select2",
  "egui_taffy",
  "ehttp",
@@ -1136,6 +1136,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "egui-phosphor"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "966e90c503befb165ac15d297a7b1ae6efdd57af6bed43aae1063d00eb15dd2c"
+dependencies = [
+ "egui",
+]
+
+[[package]]
 name = "egui-wgpu"
 version = "0.38.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1213,13 +1222,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "egui_phosphor_icons"
-version = "0.5.0"
-dependencies = [
- "egui",
-]
-
-[[package]]
 name = "egui_select2"
 version = "0.1.0"
 dependencies = [
@@ -1249,7 +1251,9 @@ dependencies = [
 
 [[package]]
 name = "egui_taffy"
-version = "0.16.0"
+version = "0.17.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "92e54542c651ac69924f4ff453e5ae59badccf0553e856ba2463914dfea0f407"
 dependencies = [
  "egui",
  "log",

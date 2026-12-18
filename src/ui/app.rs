@@ -95,20 +95,7 @@ impl App {
     pub fn new(cc: &CreationContext) -> Self {
         // Setup custom fonts.
         let mut fonts = egui::FontDefinitions::default();
-        egui_phosphor_icons::add_fonts(&mut fonts);
-        // make Phosphor available through the standard proportional family, this is required for egui icons to work
-        let proportional = fonts
-            .families
-            .get_mut(&egui::FontFamily::Proportional)
-            .unwrap();
-
-        proportional.extend([
-            "phosphor-icons".to_owned(),
-            "phosphor-icons-bold".to_owned(),
-            "phosphor-icons-fill".to_owned(),
-            "phosphor-icons-light".to_owned(),
-            "phosphor-icons-thin".to_owned(),
-        ]);
+        egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
         cc.egui_ctx.set_fonts(fonts);
 
         log::set_max_level(log::LevelFilter::Debug);
