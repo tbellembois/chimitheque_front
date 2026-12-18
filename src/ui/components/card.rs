@@ -2,9 +2,13 @@
 
 use egui::{RichText, WidgetText};
 use egui_phosphor::regular as icons;
-use egui_taffy::taffy::{
-    self,
-    prelude::{TaffyAuto, flex, length, line},
+use egui_taffy::{
+    TuiBuilderLogic,
+    taffy::{
+        self,
+        prelude::{TaffyAuto, flex, length, line},
+    },
+    tui,
 };
 use elegance::Button;
 
@@ -19,6 +23,9 @@ const CARD_LIST_COLUMNS: usize = 2;
 const CARD_LIST_COLUMN_GAP: f32 = 20.0;
 /// The vertical gap between the rows of a card list.
 const CARD_LIST_ROW_GAP: f32 = 10.0;
+/// The distance from the bottom of a card list under which it is scrolled
+/// near its bottom.
+const CARD_LIST_NEAR_BOTTOM_DISTANCE: f32 = 50.0;
 
 /// Shows the button that expands (+) or shrinks (-) the card `id`, and
 /// updates the `cards_shown` ids when it is clicked.
@@ -61,9 +68,38 @@ pub fn card_summary_grid_style(columns: &[f32]) -> taffy::Style {
     }
 }
 
+/// Shows the `items` cards, drawn by `render`, in columns of the same width
+/// inside a vertical scroll area named `id_salt`.
+///
+/// Returns whether the list is scrolled near its bottom, to load the next
+/// cards.
+pub fn card_list<T>(
+    ui: &mut egui::Ui,
+    id_salt: &str,
+    items: impl IntoIterator<Item = T>,
+    mut render: impl FnMut(&mut egui::Ui, T),
+) -> bool {
+    let output = egui::ScrollArea::vertical()
+        .id_salt(id_salt)
+        .show(ui, |ui| {
+            tui(ui, ui.scope_id().with(id_salt))
+                .reserve_available_width()
+                .style(card_list_grid_style())
+                .show(|tui| {
+                    for item in items {
+                        tui.ui(|ui| render(ui, item));
+                    }
+                });
+        });
+
+    let offset = output.state.clamped_offset().y;
+    let max_offset = output.content_size.y - output.inner_rect.height();
+    offset >= max_offset - CARD_LIST_NEAR_BOTTOM_DISTANCE
+}
+
 /// The `egui_taffy` style of a card list: equal columns filling the available
 /// width, each card taking the width of its column.
-pub fn card_list_grid_style() -> taffy::Style {
+fn card_list_grid_style() -> taffy::Style {
     taffy::Style {
         display: taffy::Display::Grid,
         grid_template_columns: vec![flex(1.0); CARD_LIST_COLUMNS],

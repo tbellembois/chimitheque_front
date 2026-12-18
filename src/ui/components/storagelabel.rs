@@ -30,12 +30,8 @@ pub fn render_storage_label(app: &mut App, ui: &mut egui::Ui, storage: Storage) 
 
                 if storage.storage_archive {
                     ui.label(
-                        RichText::new(format!(
-                            "{} {}",
-                            icons::ARCHIVE,
-                            t!("storage_card_archive")
-                        ))
-                        .color(hint_color),
+                        RichText::new(format!("{} {}", icons::ARCHIVE, t!("storage_card_archive")))
+                            .color(hint_color),
                     );
                 }
             });

@@ -113,6 +113,16 @@ pub enum GenericOrder {
     Desc,
 }
 
+impl GenericOrder {
+    /// Switches between the ascending and the descending order.
+    pub fn toggle(&mut self) {
+        *self = match self {
+            GenericOrder::Asc => GenericOrder::Desc,
+            GenericOrder::Desc => GenericOrder::Asc,
+        };
+    }
+}
+
 impl Display for GenericOrder {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
