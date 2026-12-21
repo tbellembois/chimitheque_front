@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chimithèque (devel)</title>
+    <link data-trunk rel="rust" />
+    <link data-trunk rel="icon" href="../src/assets/chimitheque_logo.svg" />
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+      }
+
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+    </style>
+    <script>
+      // Read by src/keycloak.rs. The development server forwards /api/ to the
+      // backend. There is no `window.keycloak`: the backend must run with
+      // BYPASS_AUTH.
+      window.chimitheque_backend_base_url = window.location.origin;
+      window.chimitheque_backend_path = "/api/";
+    </script>
+  </head>
+  <body>
+    <canvas id="chimitheque_canvas"></canvas>
+  </body>
+</html>

@@ -1,0 +1,28 @@
+[package]
+name = "chimitheque_front_devel"
+version = "0.1.0"
+edition = "2024"
+description = "Development web page for chimitheque_front"
+license = "GPL-3.0"
+publish = false
+
+[dependencies]
+chimitheque_front = { path = ".." }
+
+eframe = { version = "0.38.0", default-features = false }
+egui_extras = { version = "0.38.0", default-features = false, features = ["all_loaders"] }
+rust-i18n = { version = "3", default-features = false }
+wasm-bindgen-futures = "0.4.79"
+web-sys = { version = "0.3.94", features = ["Document", "HtmlCanvasElement", "Window"] }
+
+# Without optimization the wasm file is so big that wasm-bindgen takes minutes.
+[profile.dev]
+debug = false
+opt-level = 1
+
+# Keep this crate out of the chimitheque_front package.
+[workspace]
+
+# Patches are only read from the root package: keep in sync with ../Cargo.toml.
+[patch."https://github.com/tbellembois/chimitheque_utils.git"]
+chimitheque_utils = { path = "../../chimitheque_utils" }

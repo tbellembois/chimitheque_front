@@ -1,0 +1,8 @@
+[watch]
+watch = ["index.html", "src", "../src", "../locales", "../Cargo.toml"]
+
+# wasm-rs-shared-channel needs SharedArrayBuffer, which browsers only give to
+# cross-origin isolated pages.
+[serve.headers]
+"Cross-Origin-Opener-Policy" = "same-origin"
+"Cross-Origin-Embedder-Policy" = "require-corp"

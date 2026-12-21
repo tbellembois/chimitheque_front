@@ -1,3 +1,19 @@
+# development
+
+Run the [backend](https://github.com/chimitheque/chimitheque_back) with `BYPASS_AUTH=true` (see its README), then:
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo install --locked trunk
+./run_devel.sh
+```
+
+This compiles the crate to wasm, serves it on <http://127.0.0.1:8080>, and rebuilds it when the sources change.
+Set `PORT` and `BACKEND_URL` to change the port of the page and the URL of the backend (default `http://127.0.0.1:8083`).
+The options are passed to `trunk serve`, e.g. `./run_devel.sh --release --open`.
+
+The web page and its wasm entry point are in the `devel` directory.
+
 # principle
 
 ```mermaid
