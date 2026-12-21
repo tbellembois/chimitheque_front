@@ -21,11 +21,11 @@
       }
     </style>
     <script>
-      // Read by src/keycloak.rs. The development server forwards /api/ to the
-      // backend. There is no `window.keycloak`: the backend must run with
+      // Read by src/keycloak.rs. The development server forwards the
+      // backend routes listed in Trunk.toml to the backend. There is no `window.keycloak`: the backend must run with
       // BYPASS_AUTH.
       window.chimitheque_backend_base_url = window.location.origin;
-      window.chimitheque_backend_path = "/api/";
+      window.chimitheque_backend_path = "/";
     </script>
   </head>
   <body>

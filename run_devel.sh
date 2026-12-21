@@ -6,8 +6,9 @@
 # Usage: ./run_devel.sh [trunk serve options, e.g. --release or --open]
 #
 # Environment variables:
-#   PORT         port of the web page (default: 8080)
-#   BACKEND_URL  URL of chimitheque_back (default: http://127.0.0.1:8083)
+#   PORT  port of the web page (default: 8080)
+#
+# The URL of chimitheque_back (http://127.0.0.1:8083) is set in devel/Trunk.toml.
 set -euo pipefail
 
 if ! command -v trunk >/dev/null; then
@@ -19,6 +20,4 @@ cd "$(dirname "${BASH_SOURCE[0]}")/devel"
 
 exec trunk serve \
     --port "${PORT:-8080}" \
-    --proxy-backend "${BACKEND_URL:-http://127.0.0.1:8083}/" \
-    --proxy-rewrite /api/ \
     "$@"
