@@ -1,4 +1,5 @@
 use super::state::ApplicationState;
+use crate::api::bookmark::toggle_bookmark;
 use crate::api::connecteduser::get_connected_user;
 use crate::api::entity::get_entities;
 use crate::api::people::get_people;
@@ -744,6 +745,13 @@ impl eframe::App for App {
                         nb_items,
                         identical_barecode,
                         Arc::clone(&self.storage_state.saved_storage_ids),
+                        self.sender(),
+                    );
+                }
+                Action::ToggleBookmark(product_id) => {
+                    toggle_bookmark(
+                        product_id,
+                        Arc::clone(&self.product_state.products),
                         self.sender(),
                     );
                 }

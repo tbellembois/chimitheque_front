@@ -3,7 +3,7 @@ use chimitheque_types::{product::Product, producttype::ProductType, unit::Unit};
 use egui::{RichText, Vec2};
 use egui_phosphor::regular as icons;
 use egui_taffy::{TuiBuilderLogic, tui};
-use elegance::{Badge, BadgeTone, Button, Card, Theme};
+use elegance::{Accent, Badge, BadgeTone, Button, Card, Theme};
 use rust_i18n::t;
 
 use crate::ui::app::App;
@@ -19,13 +19,24 @@ pub fn render_product_label(app: &mut App, ui: &mut egui::Ui, product: Product) 
 
     Card::new().show(ui, |ui| {
         ui.vertical(|ui| {
-            ui.add_sized(
-                [ui.available_width(), 0.0],
-                egui::Label::new(
-                    Theme::current(ui.ctx()).heading_text(product.name.clone().name_label),
-                )
-                .wrap_mode(egui::TextWrapMode::Truncate),
-            );
+            // The product name, after a star for a bookmarked product, in the
+            // amber of the unbookmark button.
+            ui.horizontal(|ui| {
+                let theme = Theme::current(ui.ctx());
+                if product.product_has_bookmark {
+                    ui.label(
+                        RichText::new(icons::STAR)
+                            .color(theme.palette.amber)
+                            .size(theme.typography.heading),
+                    )
+                    .on_hover_text(t!("product_label_bookmarked"));
+                }
+                ui.add_sized(
+                    [ui.available_width(), 0.0],
+                    egui::Label::new(theme.heading_text(product.name.clone().name_label))
+                        .wrap_mode(egui::TextWrapMode::Truncate),
+                );
+            });
 
             // The summary fields, in a grid with the same columns in every
             // card, so that the cards of the list line up.
@@ -144,20 +155,31 @@ pub fn render_product_label(app: &mut App, ui: &mut egui::Ui, product: Product) 
                         app.state.active_page = Page::ProductUpdate;
                     }
 
-                    // Anyone who reads the products may bookmark one.
+                    // Anyone who reads the products may bookmark one. The
+                    // button of a bookmarked product removes its bookmark.
+                    let (bookmark_label, bookmark_accent) = if product.product_has_bookmark {
+                        (t!("product_label_action_unbookmark"), Accent::Amber)
+                    } else {
+                        (t!("product_label_action_bookmark"), Accent::Blue)
+                    };
                     if app.has_permission(
                         &chimitheque_types::permission::ProtectedItem::Bookmarks,
                         None,
                         &ehttp::Method::PUT,
                         &app.permissions.clone(),
                     ) && ui
-                        .add(Button::icon_text(
-                            first_char(icons::BOOKMARK),
-                            t!("product_label_action_bookmark").to_string(),
-                        ))
+                        .add(
+                            Button::icon_text(
+                                first_char(icons::BOOKMARK),
+                                bookmark_label.to_string(),
+                            )
+                            .accent(bookmark_accent),
+                        )
                         .clicked()
                     {
-                        todo!()
+                        app.state
+                            .action
+                            .push_back(Action::ToggleBookmark(product_id));
                     }
 
                     if app.has_permission(

@@ -42,6 +42,8 @@ pub enum Action {
         identical_barecode: bool,
     },
     ResetSearchFilters,
+    /// Bookmarks the product of this id, or removes its bookmark.
+    ToggleBookmark(u64),
 }
 
 /// Application state.

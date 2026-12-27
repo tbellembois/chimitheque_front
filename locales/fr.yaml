@@ -120,6 +120,7 @@ product_label_action_store: "stocker"
 product_label_action_edit: "éditer"
 product_label_action_bookmark: "ajouter aux favoris"
 product_label_action_unbookmark: "supprimer des favoris"
+product_label_bookmarked: "dans les favoris"
 product_label_action_stock: "calculer stock"
 
 product_card_product_id: "#"

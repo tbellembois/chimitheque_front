@@ -24,6 +24,7 @@ where
     }
 }
 
+pub(crate) mod bookmark;
 pub(crate) mod casnumber;
 pub(crate) mod category;
 pub(crate) mod cenumber;

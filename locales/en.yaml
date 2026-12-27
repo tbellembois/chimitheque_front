@@ -121,6 +121,7 @@ product_label_action_store: "store"
 product_label_action_edit: "edit"
 product_label_action_bookmark: "bookmark"
 product_label_action_unbookmark: "remove bookmark"
+product_label_bookmarked: "bookmarked"
 product_label_action_stock: "compute stock"
 
 product_card_product_id: "#"
