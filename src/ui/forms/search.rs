@@ -134,6 +134,7 @@ impl SearchForm {
                 Arc::new(|shared_suggestions, limit, offset, query| {
                     crate::api::storelocation::load_suggestions(
                         false,
+                        None,
                         shared_suggestions,
                         limit,
                         offset,

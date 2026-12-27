@@ -240,6 +240,7 @@ impl CreateStorageForm {
                 Arc::new(|shared_suggestions, limit, offset, query| {
                     crate::api::storelocation::load_suggestions(
                         true,
+                        None,
                         shared_suggestions,
                         limit,
                         offset,

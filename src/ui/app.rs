@@ -12,7 +12,7 @@ use crate::api::stock::get_stock;
 use crate::api::storage::{
     delete_storage, export_storages, get_storages, save_storage, toggle_storage_archive,
 };
-use crate::api::storelocation::get_store_locations;
+use crate::api::storelocation::{delete_store_location, get_store_locations, save_store_location};
 use crate::api::versioninfo::get_version_info;
 use crate::config::{
     FAINT_BG_COLOR, HOVERED_BG_COLOR, HOVERED_STROKE, INPUT_FILLED_STROKE, NORMAL_BG_COLOR,
@@ -30,6 +30,7 @@ use crate::ui::domain_state::{
 use crate::ui::forms::borrowstorage::BorrowStorageForm;
 use crate::ui::forms::createproduct::CreateProductForm;
 use crate::ui::forms::createstorage::CreateStorageForm;
+use crate::ui::forms::createstorelocation::CreateStoreLocationForm;
 use crate::ui::forms::search::SearchForm;
 use crate::ui::pages::main;
 use crate::ui::state::{Action, Page};
@@ -79,6 +80,9 @@ pub struct App {
 
     // Borrow storage form.
     pub borrow_storage_form: BorrowStorageForm,
+
+    // Create store location form.
+    pub create_store_location_form: CreateStoreLocationForm,
 
     // Version info.
     pub version_info: SharedVersionInfo,
@@ -131,6 +135,9 @@ impl App {
 
         // Create borrow storage form.
         let borrow_storage_form = BorrowStorageForm::new();
+
+        // Create create store location form.
+        let create_store_location_form = CreateStoreLocationForm::new();
 
         // Initialize textures.
         let mut textures = HashMap::new();
@@ -205,6 +212,7 @@ impl App {
             create_product_form,
             create_storage_form,
             borrow_storage_form,
+            create_store_location_form,
 
             channel_sender,
             channel_receiver,
@@ -597,6 +605,7 @@ impl eframe::App for App {
             self.search_form.apply_layout();
             self.create_product_form.apply_layout();
             self.create_storage_form.apply_layout();
+            self.create_store_location_form.apply_layout();
 
             // Get connected user.
             get_connected_user(Arc::clone(&self.connected_user), self.sender());
@@ -670,6 +679,24 @@ impl eframe::App for App {
             self.storage_state.history_storage_id = None;
             self.state.action.push_back(Action::GetStorages(false));
             self.state.active_page = Page::StorageList;
+        }
+
+        // Once a store location is created, updated or deleted, reload the
+        // store locations, and leave the form for the list.
+        let changed_store_location_id =
+            match self.store_location_state.changed_store_location_id.lock() {
+                Ok(mut changed_id) => changed_id.take(),
+                Err(e) => {
+                    elog!(error, e.to_string());
+                    None
+                }
+            };
+        if changed_store_location_id.is_some() {
+            if matches!(self.state.active_page, Page::StorelocationCreate) {
+                self.create_store_location_form.reset_form();
+                self.state.active_page = Page::StorelocationList;
+            }
+            self.state.action.push_back(Action::GetStorelocations);
         }
 
         // Handle actions.
@@ -831,6 +858,20 @@ impl eframe::App for App {
                         self.sender(),
                     );
                 }
+                Action::SaveStoreLocation(store_location) => {
+                    save_store_location(
+                        &store_location,
+                        Arc::clone(&self.store_location_state.changed_store_location_id),
+                        self.sender(),
+                    );
+                }
+                Action::DeleteStoreLocation(store_location_id) => {
+                    delete_store_location(
+                        store_location_id,
+                        Arc::clone(&self.store_location_state.changed_store_location_id),
+                        self.sender(),
+                    );
+                }
                 Action::ExportStorages => {
                     let request_filter = self.build_storages_filter();
 
@@ -957,6 +998,12 @@ impl eframe::App for App {
             .check_loading();
         self.borrow_storage_form
             .borrow_storage_borrower_widget
+            .check_loading();
+        self.create_store_location_form
+            .create_store_location_entity_widget
+            .check_loading();
+        self.create_store_location_form
+            .create_store_location_parent_widget
             .check_loading();
 
         // Check export storages ready to download.

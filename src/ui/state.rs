@@ -13,6 +13,7 @@ pub enum Page {
     StorageList,
     StorageCreate,
     StorelocationList,
+    StorelocationCreate,
     EntityList,
     Pubchem,
     PeopleList,
@@ -53,6 +54,9 @@ pub enum Action {
         archived: bool,
     },
     DeleteStorage(u64),
+    /// Creates the store location, or updates it when it has an id.
+    SaveStoreLocation(Box<chimitheque_types::storelocation::StoreLocation>),
+    DeleteStoreLocation(u64),
     /// Lends the storage to the borrower, or returns it when it is borrowed.
     ToggleBorrowing {
         storage_id: u64,

@@ -262,6 +262,12 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
             }
             // The form was given the product to store when its store button was
             // clicked.
+            // The form was filled in with the store location to update, or the
+            // parent of the new one, when its button was clicked.
+            Page::StorelocationCreate => {
+                let state = &mut app.state;
+                app.create_store_location_form.render(ui, state);
+            }
             Page::StorageCreate => {
                 let state = &mut app.state;
                 app.create_storage_form.render(ui, state);

@@ -1,3 +1,5 @@
+use chimitheque_types::permission::ProtectedItem;
+
 use crate::{
     types::StoreLocationsOrderBy,
     ui::{
@@ -9,17 +11,18 @@ use crate::{
             },
             toolbar::toolbar,
         },
-        state::Action,
+        state::{Action, Page},
     },
     utils::{first_char, html_color_to_egui},
 };
 use egui::RichText;
 use egui_phosphor::regular as icons;
+use egui_select2::select2::SelectItem;
 use egui_taffy::{
     TuiBuilderLogic,
     taffy::prelude::{flex, length, percent},
 };
-use elegance::{Button, ButtonSize};
+use elegance::{Accent, Button, ButtonSize, Modal};
 use rust_i18n::t;
 
 pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -43,7 +46,10 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                 .size(ButtonSize::Medium),
             )
             .clicked()
-        }) {}
+        }) {
+            app.create_store_location_form.reset_form();
+            app.state.active_page = Page::StorelocationCreate;
+        }
     });
 
     ui.add_space(20.0);
@@ -151,10 +157,153 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                     }
                 });
 
+                // The actions, each if the connected user may do it: edit,
+                // add a child, show the storages and delete. The backend only
+                // allows deleting a store location without storages nor
+                // children.
+                let store_location_id = store_location.store_location_id;
+                let permissions = app.permissions.clone();
                 tui.ui(|ui| {
-                    ui.label("todo");
+                    ui.horizontal(|ui| {
+                        if app.has_permission(
+                            &ProtectedItem::StoreLocations,
+                            store_location_id,
+                            &ehttp::Method::PUT,
+                            &permissions,
+                        ) && ui
+                            .add(
+                                Button::icon(
+                                    first_char(icons::PENCIL),
+                                    t!("storelocation_action_edit").to_string(),
+                                )
+                                .size(ButtonSize::Small),
+                            )
+                            .clicked()
+                        {
+                            app.create_store_location_form.fill(&store_location, false);
+                            app.state.active_page = Page::StorelocationCreate;
+                        }
+
+                        if app.has_permission(
+                            &ProtectedItem::StoreLocations,
+                            None,
+                            &ehttp::Method::POST,
+                            &permissions,
+                        ) && ui
+                            .add(
+                                Button::icon(
+                                    first_char(icons::TREE_STRUCTURE),
+                                    t!("storelocation_action_add_child").to_string(),
+                                )
+                                .size(ButtonSize::Small),
+                            )
+                            .clicked()
+                        {
+                            app.create_store_location_form.fill(&store_location, true);
+                            app.state.active_page = Page::StorelocationCreate;
+                        }
+
+                        // Its storages, with the store location filter of the search
+                        // form, where it can be cleared.
+                        if store_location
+                            .store_location_nb_storages
+                            .is_some_and(|nb_storages| nb_storages > 0)
+                            && app.has_permission(
+                                &ProtectedItem::Storages,
+                                None,
+                                &ehttp::Method::GET,
+                                &permissions,
+                            )
+                            && ui
+                                .add(
+                                    Button::icon(
+                                        first_char(icons::PACKAGE),
+                                        t!("storelocation_action_storages").to_string(),
+                                    )
+                                    .size(ButtonSize::Small),
+                                )
+                                .clicked()
+                        {
+                            app.search_form.search_store_location_widget.selected =
+                                vec![SelectItem {
+                                    id: store_location_id,
+                                    label: store_location.store_location_name.clone(),
+                                }];
+                            app.search_form.search_product_id = None;
+                            app.search_form.search_offset = 0;
+                            app.storage_state.history_storage_id = None;
+                            app.state.action.push_back(Action::GetStorages(false));
+                            app.state.active_page = Page::StorageList;
+                        }
+
+                        if let Some(store_location_id) = store_location_id
+                            && app.has_permission(
+                                &ProtectedItem::StoreLocations,
+                                Some(store_location_id),
+                                &ehttp::Method::DELETE,
+                                &permissions,
+                            )
+                            && ui
+                                .add(
+                                    Button::icon(
+                                        first_char(icons::TRASH),
+                                        t!("storelocation_action_delete").to_string(),
+                                    )
+                                    .size(ButtonSize::Small)
+                                    .accent(Accent::Red),
+                                )
+                                .clicked()
+                        {
+                            app.store_location_state.delete_store_location = Some((
+                                store_location_id,
+                                store_location.store_location_name.clone(),
+                            ));
+                        }
+                    });
                 });
             },
         );
+    }
+
+    // The store location to delete, once the user confirms it.
+    if let Some((store_location_id, name)) = app.store_location_state.delete_store_location.clone()
+    {
+        let mut open = true;
+        let mut confirmed = false;
+        let mut cancelled = false;
+        Modal::new("delete_store_location", &mut open)
+            .heading(t!("storelocation_delete_title").to_string())
+            .header_icon(icons::TRASH)
+            .header_accent(Accent::Red)
+            .alert(true)
+            .show(ui.ctx(), |ui| {
+                ui.label(t!("storelocation_delete_confirm", store_location = name));
+                ui.add_space(10.0);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
+                    confirmed = ui
+                        .add(
+                            Button::icon_text(
+                                first_char(icons::TRASH),
+                                t!("storelocation_delete_action_delete").to_string(),
+                            )
+                            .accent(Accent::Red),
+                        )
+                        .clicked();
+                    cancelled = ui
+                        .add(Button::icon_text(
+                            first_char(icons::X),
+                            t!("storelocation_delete_action_cancel").to_string(),
+                        ))
+                        .clicked();
+                });
+            });
+        if confirmed {
+            app.state
+                .action
+                .push_back(Action::DeleteStoreLocation(store_location_id));
+        }
+        if confirmed || cancelled || !open {
+            app.store_location_state.delete_store_location = None;
+        }
     }
 }

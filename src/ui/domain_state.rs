@@ -2,7 +2,7 @@ use crate::types::{
     GenericOrder, ProductsOrderBy, SharedEntityAndCountList, SharedPersonAndCountList,
     SharedProductAndCountList, SharedProductId, SharedPubchemAutocomplete, SharedPubchemProduct,
     SharedStock, SharedStorageAndCountList, SharedStorageIds, SharedStoreLocationAndCountList,
-    SharedString, StoragesOrderBy, StoreLocationsOrderBy,
+    SharedStoreLocationId, SharedString, StoragesOrderBy, StoreLocationsOrderBy,
 };
 
 /// State for the product list page.
@@ -52,6 +52,12 @@ pub struct StoreLocationState {
     pub search_store_location: String,
     pub search_store_location_last_edit: f64,
     pub search_store_location_action_triggered: bool,
+    /// Id of the store location the backend just created, updated or deleted,
+    /// taken by the application to reload the store locations.
+    pub changed_store_location_id: SharedStoreLocationId,
+    /// Store location to delete, with its name, waiting for the user to
+    /// confirm it.
+    pub delete_store_location: Option<(u64, String)>,
 }
 
 /// State for the entity list page.
