@@ -1,6 +1,6 @@
 use egui_phosphor::regular as icons;
 use egui_taffy::TuiBuilderLogic;
-use elegance::{Accent, Button, ButtonSize};
+use elegance::{Accent, Button, ButtonSize, Modal};
 use rust_i18n::t;
 
 use crate::{
@@ -37,6 +37,25 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                 })
             {
                 app.search_form.is_expanded = true;
+            }
+
+            // Back to the storages of the search form from a storage history.
+            if app.storage_state.history_storage_id.is_some()
+                && tui.ui(|ui| {
+                    ui.add(
+                        Button::icon_text(
+                            first_char(icons::ARROW_U_UP_LEFT),
+                            t!("storages_leave_history").to_string(),
+                        )
+                        .accent(Accent::Amber)
+                        .size(ButtonSize::Large),
+                    )
+                    .clicked()
+                })
+            {
+                app.storage_state.history_storage_id = None;
+                app.search_form.search_offset = 0;
+                app.state.action.push_back(Action::GetStorages(false));
             }
 
             toolbar_spacer(tui);
@@ -123,7 +142,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         ui.add_space(20.0);
 
         let near_bottom = card_list(ui, "storages", storages, |ui, storage| {
-            render_storage_label(app, ui, storage);
+            render_storage_label(app, ui, &storage);
         });
 
         if near_bottom && !app.state.scrollarea_was_near_bottom && count > 0 {
@@ -134,4 +153,49 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
 
         app.state.scrollarea_was_near_bottom = near_bottom;
     }
+
+    // The storage to delete, once the user confirms it.
+    if let Some((storage_id, description)) = app.storage_state.delete_storage.clone() {
+        let mut open = true;
+        let mut confirmed = false;
+        let mut cancelled = false;
+        Modal::new("delete_storage", &mut open)
+            .heading(t!("storage_delete_title").to_string())
+            .header_icon(icons::TRASH)
+            .header_accent(Accent::Red)
+            .alert(true)
+            .show(ui.ctx(), |ui| {
+                ui.label(t!("storage_delete_confirm", storage = description));
+                ui.add_space(10.0);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
+                    confirmed = ui
+                        .add(
+                            Button::icon_text(
+                                first_char(icons::TRASH),
+                                t!("storage_delete_action_delete").to_string(),
+                            )
+                            .accent(Accent::Red),
+                        )
+                        .clicked();
+                    cancelled = ui
+                        .add(Button::icon_text(
+                            first_char(icons::X),
+                            t!("storage_delete_action_cancel").to_string(),
+                        ))
+                        .clicked();
+                });
+            });
+        if confirmed {
+            app.state
+                .action
+                .push_back(Action::DeleteStorage(storage_id));
+        }
+        if confirmed || cancelled || !open {
+            app.storage_state.delete_storage = None;
+        }
+    }
+
+    // The storage to lend, if any.
+    let state = &mut app.state;
+    app.borrow_storage_form.render(ui.ctx(), state);
 }

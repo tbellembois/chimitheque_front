@@ -1,5 +1,6 @@
 use super::state::ApplicationState;
 use crate::api::bookmark::toggle_bookmark;
+use crate::api::borrowing::toggle_borrowing;
 use crate::api::connecteduser::get_connected_user;
 use crate::api::entity::get_entities;
 use crate::api::people::get_people;
@@ -8,7 +9,9 @@ use crate::api::product::{get_products, save_product};
 use crate::api::pubchemproduct::get_pubchem_product;
 use crate::api::pubchemsearch::get_pubchem_autocomplete;
 use crate::api::stock::get_stock;
-use crate::api::storage::{create_storage, export_storages, get_storages};
+use crate::api::storage::{
+    delete_storage, export_storages, get_storages, save_storage, toggle_storage_archive,
+};
 use crate::api::storelocation::get_store_locations;
 use crate::api::versioninfo::get_version_info;
 use crate::config::{
@@ -24,6 +27,7 @@ use crate::types::{
 use crate::ui::domain_state::{
     EntityState, PeopleState, ProductState, PubchemState, StorageState, StoreLocationState,
 };
+use crate::ui::forms::borrowstorage::BorrowStorageForm;
 use crate::ui::forms::createproduct::CreateProductForm;
 use crate::ui::forms::createstorage::CreateStorageForm;
 use crate::ui::forms::search::SearchForm;
@@ -73,6 +77,9 @@ pub struct App {
     // Create storage form.
     pub create_storage_form: CreateStorageForm,
 
+    // Borrow storage form.
+    pub borrow_storage_form: BorrowStorageForm,
+
     // Version info.
     pub version_info: SharedVersionInfo,
     // User information.
@@ -121,6 +128,9 @@ impl App {
 
         // Create create storage form.
         let create_storage_form = CreateStorageForm::new();
+
+        // Create borrow storage form.
+        let borrow_storage_form = BorrowStorageForm::new();
 
         // Initialize textures.
         let mut textures = HashMap::new();
@@ -194,6 +204,7 @@ impl App {
             search_form,
             create_product_form,
             create_storage_form,
+            borrow_storage_form,
 
             channel_sender,
             channel_receiver,
@@ -382,6 +393,19 @@ impl App {
     /// Builds a `RequestFilter` for storage-related requests, applying the
     /// current sort order and archive-visibility preference.
     fn build_storages_filter(&self) -> RequestFilter {
+        // A storage and its earlier versions, whatever the search form.
+        if let Some(storage_id) = self.storage_state.history_storage_id {
+            return RequestFilter {
+                id: Some(storage_id),
+                history: true,
+                offset: Some(self.search_form.search_offset),
+                limit: Some(self.search_form.search_limit),
+                order_by: Some(self.storage_state.storages_order_by.to_string()),
+                order: SortOrder::from(&self.storage_state.storages_order),
+                ..Default::default()
+            };
+        }
+
         let mut filter = self.get_request_filter();
         filter.order_by = Some(self.storage_state.storages_order_by.to_string());
         filter.order = SortOrder::from(&self.storage_state.storages_order);
@@ -643,6 +667,7 @@ impl eframe::App for App {
 
             self.search_form.search_offset = 0;
             self.search_form.search_product_id = product_id;
+            self.storage_state.history_storage_id = None;
             self.state.action.push_back(Action::GetStorages(false));
             self.state.active_page = Page::StorageList;
         }
@@ -741,11 +766,54 @@ impl eframe::App for App {
                     nb_items,
                     identical_barecode,
                 } => {
-                    create_storage(
+                    save_storage(
                         &storage,
                         nb_items,
                         identical_barecode,
                         Arc::clone(&self.storage_state.saved_storage_ids),
+                        self.sender(),
+                    );
+                }
+                Action::UpdateStorage(storage) => {
+                    save_storage(
+                        &storage,
+                        1,
+                        false,
+                        Arc::clone(&self.storage_state.saved_storage_ids),
+                        self.sender(),
+                    );
+                }
+                Action::ToggleStorageArchive {
+                    storage_id,
+                    archived,
+                } => {
+                    toggle_storage_archive(
+                        storage_id,
+                        archived,
+                        self.storage_state.storages_show_archives,
+                        Arc::clone(&self.storage_state.storages),
+                        self.sender(),
+                    );
+                }
+                Action::DeleteStorage(storage_id) => {
+                    delete_storage(
+                        storage_id,
+                        Arc::clone(&self.storage_state.storages),
+                        self.sender(),
+                    );
+                }
+                Action::ToggleBorrowing {
+                    storage_id,
+                    borrower_id,
+                    borrower_email,
+                    comment,
+                } => {
+                    toggle_borrowing(
+                        storage_id,
+                        borrower_id,
+                        borrower_email,
+                        &comment,
+                        Arc::clone(&self.storage_state.storages),
                         self.sender(),
                     );
                 }
@@ -886,6 +954,9 @@ impl eframe::App for App {
             .check_loading();
         self.create_storage_form
             .create_storage_unit_concentration_widget
+            .check_loading();
+        self.borrow_storage_form
+            .borrow_storage_borrower_widget
             .check_loading();
 
         // Check export storages ready to download.

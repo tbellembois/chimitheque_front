@@ -104,17 +104,7 @@ pub struct CreateProductForm {
 
 impl CreateProductForm {
     pub fn apply_layout(&mut self) {
-        let layout = egui_select2::select2::SelectedLayout {
-            show_border_when_selected: true,
-            border_when_selected_stroke: *SELECT2_BORDER_WHEN_SELECTED_STROKE.get().unwrap_or(
-                &Stroke {
-                    width: 0.0,
-                    color: Color32::TRANSPARENT,
-                },
-            ),
-            border_when_selected_margin: SELECT2_BORDER_WHEN_SELECTED_MARGIN,
-            border_when_selected_corner_radius: SELECT2_BORDER_WHEN_SELECTED_CORNER_RADIUS,
-        };
+        let layout = select2_selected_layout();
 
         self.create_product_tag_widget.selected_layout = layout.clone();
         self.create_product_category_widget.selected_layout = layout.clone();
@@ -1470,6 +1460,22 @@ impl CreateProductForm {
         });
 
         response.response
+    }
+}
+
+/// The layout of the select2 widgets of the forms: a border around a widget
+/// with a selection, like the filled in text fields.
+pub(crate) fn select2_selected_layout() -> egui_select2::select2::SelectedLayout {
+    egui_select2::select2::SelectedLayout {
+        show_border_when_selected: true,
+        border_when_selected_stroke: *SELECT2_BORDER_WHEN_SELECTED_STROKE.get().unwrap_or(
+            &Stroke {
+                width: 0.0,
+                color: Color32::TRANSPARENT,
+            },
+        ),
+        border_when_selected_margin: SELECT2_BORDER_WHEN_SELECTED_MARGIN,
+        border_when_selected_corner_radius: SELECT2_BORDER_WHEN_SELECTED_CORNER_RADIUS,
     }
 }
 

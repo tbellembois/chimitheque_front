@@ -1,4 +1,6 @@
-use crate::{elog, keycloak::get_token, types::SharedProductAndCountList};
+use crate::{
+    elog, error::apperror::AppError, keycloak::get_token, types::SharedProductAndCountList,
+};
 use wasm_rs_shared_channel::spsc::Sender;
 
 /// Bookmarks the product `product_id` for the connected user, or removes its
@@ -27,9 +29,11 @@ pub fn toggle_bookmark(
     elog!(info, format!("toggling bookmark of product {product_id}"));
 
     ehttp::fetch(request, move |mayerr_response| {
-        match mayerr_response {
-            // The backend answers 200 with an empty body.
-            Ok(response) if response.status == 200 => match shared_products.lock() {
+        match mayerr_response
+            .map_err(AppError::InternalError)
+            .and_then(|response| crate::api::check_empty_response(&response))
+        {
+            Ok(()) => match shared_products.lock() {
                 Ok(mut products) => {
                     if let Some(product) = products.as_mut().and_then(|(products, _)| {
                         products
@@ -41,17 +45,7 @@ pub fn toggle_bookmark(
                 }
                 Err(e) => elog!(error, format!("{e}")),
             },
-            Ok(response) => {
-                elog!(
-                    error,
-                    response
-                        .text()
-                        .map_or_else(|| response.status.to_string(), ToString::to_string)
-                );
-            }
-            Err(e) => {
-                elog!(error, e.clone());
-            }
+            Err(e) => elog!(error, format!("{e}")),
         }
 
         let _ = channel_sender.send(&(-1_i32));

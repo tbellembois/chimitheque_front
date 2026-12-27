@@ -83,7 +83,10 @@ pub fn get_people(
 
 // Not used by the forms yet.
 #[allow(dead_code)]
+/// Loads the people matching `query` as select2 suggestions, only those of
+/// the `entity` when it is set.
 pub fn load_suggestions(
+    entity: Option<u64>,
     shared_suggestions: &SharedSelect2Items,
     limit: usize,
     offset: usize,
@@ -93,6 +96,7 @@ pub fn load_suggestions(
         search: Some(query.to_string()),
         limit: Some(limit),
         offset: Some(offset),
+        entity,
         ..Default::default()
     });
 

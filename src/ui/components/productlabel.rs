@@ -117,6 +117,7 @@ pub fn render_product_label(app: &mut App, ui: &mut egui::Ui, product: Product) 
                         // Show the storages of the product.
                         app.search_form.search_offset = 0;
                         app.search_form.search_product_id = product.product_id;
+                        app.storage_state.history_storage_id = None;
                         app.state.action.push_back(Action::GetStorages(false));
                         app.state.active_page = Page::StorageList;
                     }

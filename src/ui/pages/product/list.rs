@@ -66,6 +66,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                 )
                 .clicked()
             }) {
+                app.storage_state.history_storage_id = None;
                 app.state.action.push_back(Action::GetStorages(false));
                 app.state.active_page = Page::StorageList;
             }

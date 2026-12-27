@@ -46,6 +46,20 @@ pub enum Action {
     ToggleBookmark(u64),
     /// Computes the stock of the product of this id.
     GetStock(u64),
+    UpdateStorage(Box<chimitheque_types::storage::Storage>),
+    /// Archives the storage, or restores it when it is `archived`.
+    ToggleStorageArchive {
+        storage_id: u64,
+        archived: bool,
+    },
+    DeleteStorage(u64),
+    /// Lends the storage to the borrower, or returns it when it is borrowed.
+    ToggleBorrowing {
+        storage_id: u64,
+        borrower_id: u64,
+        borrower_email: String,
+        comment: String,
+    },
 }
 
 /// Application state.

@@ -154,10 +154,11 @@ pub fn get_storages(
     });
 }
 
-/// Sends `storage` to the backend to create `nb_items` copies of it, sharing
-/// the same barcode with `identical_barecode`, and sets
-/// `shared_saved_storage_ids` to the ids of the created storages.
-pub fn create_storage(
+/// Sends `storage` to the backend to update it when it has an id, or to
+/// create `nb_items` copies of it, sharing the same barcode with
+/// `identical_barecode`, and sets `shared_saved_storage_ids` to the ids of the
+/// saved storages.
+pub fn save_storage(
     storage: &Storage,
     nb_items: u64,
     identical_barecode: bool,
@@ -165,11 +166,24 @@ pub fn create_storage(
     channel_sender: Sender<i32>,
 ) {
     let product_name = storage.product.name.name_label.clone();
-    let url = format!(
-        "{}{}storages?nb_items={nb_items}&identical_barecode={identical_barecode}",
-        crate::config::BACKEND_BASE_URL.as_str(),
-        crate::config::BACKEND_PATH.as_str(),
-    );
+    let (verb, url) = match storage.storage_id {
+        Some(storage_id) => (
+            "updating",
+            format!(
+                "{}{}storages/{storage_id}",
+                crate::config::BACKEND_BASE_URL.as_str(),
+                crate::config::BACKEND_PATH.as_str(),
+            ),
+        ),
+        None => (
+            "creating",
+            format!(
+                "{}{}storages?nb_items={nb_items}&identical_barecode={identical_barecode}",
+                crate::config::BACKEND_BASE_URL.as_str(),
+                crate::config::BACKEND_PATH.as_str(),
+            ),
+        ),
+    };
 
     let body = match serde_json::to_vec(storage) {
         Ok(body) => body,
@@ -179,20 +193,23 @@ pub fn create_storage(
         }
     };
 
-    let request = ehttp::Request::post(url, body).with_headers(ehttp::Headers::new(&[
+    let headers = ehttp::Headers::new(&[
         (
             "Authorization",
             format!("Bearer {}", get_token().unwrap_or_default()).as_str(),
         ),
         ("Content-Type", "application/json; charset=UTF-8;"),
-    ]));
+    ]);
+    let request = if storage.storage_id.is_some() {
+        ehttp::Request::put(url, body)
+    } else {
+        ehttp::Request::post(url, body)
+    }
+    .with_headers(headers);
 
     let _ = channel_sender.send(&1_i32);
 
-    elog!(
-        info,
-        format!("creating {nb_items} storage(s) of {product_name}")
-    );
+    elog!(info, format!("{verb} storage(s) of {product_name}"));
 
     ehttp::fetch(request, move |mayerr_response| {
         match mayerr_response {
@@ -200,7 +217,7 @@ pub fn create_storage(
                 Ok(storage_ids) => {
                     elog!(
                         info,
-                        format!("storage(s) of {product_name} created (ids: {storage_ids:?})")
+                        format!("storage(s) of {product_name} saved (ids: {storage_ids:?})")
                     );
 
                     match shared_saved_storage_ids.lock() {
@@ -221,7 +238,125 @@ pub fn create_storage(
 
         elog!(
             info,
-            format!("creating storage(s) of {product_name} \u{E06C} done")
+            format!("{verb} storage(s) of {product_name} \u{E06C} done")
         );
+    });
+}
+
+/// Archives the storage `storage_id`, or restores it when it is `archived`,
+/// then updates it in `shared_storages`: removed when the archives are not
+/// shown (`show_archives`).
+pub fn toggle_storage_archive(
+    storage_id: u64,
+    archived: bool,
+    show_archives: bool,
+    shared_storages: SharedStorageAndCountList,
+    channel_sender: Sender<i32>,
+) {
+    let (method, path, verb) = if archived {
+        (ehttp::Method::PUT, "unarchive", "restoring")
+    } else {
+        (ehttp::Method::DELETE, "archive", "archiving")
+    };
+
+    send_and_update_storages(
+        method,
+        format!(
+            "{}{}storages/{storage_id}/{path}",
+            crate::config::BACKEND_BASE_URL.as_str(),
+            crate::config::BACKEND_PATH.as_str(),
+        ),
+        format!("{verb} storage {storage_id}"),
+        shared_storages,
+        channel_sender,
+        move |storages| {
+            if archived || show_archives {
+                if let Some(storage) = storages
+                    .0
+                    .iter_mut()
+                    .find(|storage| storage.storage_id == Some(storage_id))
+                {
+                    storage.storage_archive = !archived;
+                }
+            } else {
+                remove_storage(storages, storage_id);
+            }
+        },
+    );
+}
+
+/// Deletes the storage `storage_id`, and its history, then removes it from
+/// `shared_storages`.
+pub fn delete_storage(
+    storage_id: u64,
+    shared_storages: SharedStorageAndCountList,
+    channel_sender: Sender<i32>,
+) {
+    send_and_update_storages(
+        ehttp::Method::DELETE,
+        format!(
+            "{}{}storages/{storage_id}",
+            crate::config::BACKEND_BASE_URL.as_str(),
+            crate::config::BACKEND_PATH.as_str(),
+        ),
+        format!("deleting storage {storage_id}"),
+        shared_storages,
+        channel_sender,
+        move |storages| remove_storage(storages, storage_id),
+    );
+}
+
+/// Removes the storage `storage_id` from the listed `storages`, and from their
+/// count.
+fn remove_storage(storages: &mut (Vec<Storage>, u64), storage_id: u64) {
+    let length = storages.0.len();
+    storages
+        .0
+        .retain(|storage| storage.storage_id != Some(storage_id));
+    if storages.0.len() < length {
+        storages.1 = storages.1.saturating_sub(1);
+    }
+}
+
+/// Sends the request `method` `url`, without body nor result, described by
+/// `what` in the logs, and once the backend did it, applies `update` to the
+/// listed storages of `shared_storages`, if any.
+pub(crate) fn send_and_update_storages(
+    method: ehttp::Method,
+    url: String,
+    what: String,
+    shared_storages: SharedStorageAndCountList,
+    channel_sender: Sender<i32>,
+    update: impl FnOnce(&mut (Vec<Storage>, u64)) + Send + 'static,
+) {
+    let mut request = ehttp::Request::get(url).with_headers(ehttp::Headers::new(&[(
+        "Authorization",
+        format!("Bearer {}", get_token().unwrap_or_default()).as_str(),
+    )]));
+    request.method = method;
+
+    let _ = channel_sender.send(&1_i32);
+
+    elog!(info, what.clone());
+
+    ehttp::fetch(request, move |mayerr_response| {
+        match mayerr_response
+            .map_err(AppError::InternalError)
+            .and_then(|response| crate::api::check_empty_response(&response))
+        {
+            Ok(()) => match shared_storages.lock() {
+                Ok(mut storages) => {
+                    if let Some(storages) = storages.as_mut() {
+                        update(storages);
+                    }
+                }
+                Err(e) => elog!(error, format!("{e}")),
+            },
+            Err(e) => elog!(error, format!("{e}")),
+        }
+
+        let _ = channel_sender.send(&(-1_i32));
+
+        elog!(info, format!("{what} \u{E06C} done"));
     });
 }

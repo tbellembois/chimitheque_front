@@ -24,7 +24,20 @@ where
     }
 }
 
+/// Checks that the response of a request without result is a 200, or maps
+/// the HTTP error to `AppError`.
+pub(crate) fn check_empty_response(response: &ehttp::Response) -> Result<(), AppError> {
+    match response.status {
+        200 => Ok(()),
+        _ => Err(AppError::NotOkHTTPResponse(response.text().map_or_else(
+            || response.status.to_string(),
+            std::string::ToString::to_string,
+        ))),
+    }
+}
+
 pub(crate) mod bookmark;
+pub(crate) mod borrowing;
 pub(crate) mod casnumber;
 pub(crate) mod category;
 pub(crate) mod cenumber;

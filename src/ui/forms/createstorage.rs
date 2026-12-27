@@ -1,13 +1,13 @@
-//! Create storage form.
+//! Create storage form, also to update or clone a storage.
 use chimitheque_types::{
     product::Product, producttype::ProductType, storage::Storage, storelocation::StoreLocation,
     supplier::Supplier, unit::Unit,
 };
-use chrono::NaiveDate;
-use egui::{Color32, Response, Stroke, TextBuffer};
+use chrono::{DateTime, Datelike, NaiveDate, Utc};
+use egui::{Response, TextBuffer};
 use egui_extras::DatePickerButton;
 use egui_phosphor::regular as icons;
-use egui_select2::select2::{Configuration, EguiSelect2};
+use egui_select2::select2::{Configuration, EguiSelect2, SelectItem};
 use egui_taffy::{TuiBuilderLogic, tui};
 use elegance::{Button, ButtonSize, Card, Checkbox, Theme};
 use jiff::civil::Date;
@@ -15,13 +15,11 @@ use rust_i18n::t;
 use std::sync::Arc;
 
 use crate::{
-    config::{
-        CREATE_PRODUCT_FORM_DESIRED_WIDTH, CREATE_PRODUCT_FORM_WIDGET_VERTICAL_SPACING,
-        SELECT2_BORDER_WHEN_SELECTED_CORNER_RADIUS, SELECT2_BORDER_WHEN_SELECTED_MARGIN,
-        SELECT2_BORDER_WHEN_SELECTED_STROKE,
-    },
+    config::{CREATE_PRODUCT_FORM_DESIRED_WIDTH, CREATE_PRODUCT_FORM_WIDGET_VERTICAL_SPACING},
     ui::{
-        forms::createproduct::{error_badge, filled_frame, form_grid_column, form_grid_style},
+        forms::createproduct::{
+            error_badge, filled_frame, form_grid_column, form_grid_style, select2_selected_layout,
+        },
         state::{Action, ApplicationState, Page},
         validators,
     },
@@ -29,8 +27,14 @@ use crate::{
 };
 
 pub struct CreateStorageForm {
-    /// Product to store, set when its store button is clicked.
+    /// Product to store, set when its store button is clicked, or the
+    /// product of the storage to update or clone.
     pub create_storage_product: Option<Product>,
+    /// Id of the storage to update, `None` to create storages.
+    pub update_storage_id: Option<u64>,
+    /// Whether the form was opened from the storage list, to go back to it
+    /// on Cancel; from the product list otherwise.
+    pub back_to_storage_list: bool,
     pub create_storage_store_location_widget: EguiSelect2,
     pub create_storage_supplier_widget: EguiSelect2,
     pub create_storage_quantity: f64,
@@ -60,17 +64,7 @@ pub struct CreateStorageForm {
 
 impl CreateStorageForm {
     pub fn apply_layout(&mut self) {
-        let layout = egui_select2::select2::SelectedLayout {
-            show_border_when_selected: true,
-            border_when_selected_stroke: *SELECT2_BORDER_WHEN_SELECTED_STROKE.get().unwrap_or(
-                &Stroke {
-                    width: 0.0,
-                    color: Color32::TRANSPARENT,
-                },
-            ),
-            border_when_selected_margin: SELECT2_BORDER_WHEN_SELECTED_MARGIN,
-            border_when_selected_corner_radius: SELECT2_BORDER_WHEN_SELECTED_CORNER_RADIUS,
-        };
+        let layout = select2_selected_layout();
 
         self.create_storage_store_location_widget.selected_layout = layout.clone();
         self.create_storage_supplier_widget.selected_layout = layout.clone();
@@ -83,6 +77,69 @@ impl CreateStorageForm {
     pub fn reset_form(&mut self) {
         *self = Self::new();
         self.apply_layout();
+    }
+
+    /// Fills in the form with the fields of `storage`, to update it, or to
+    /// create a new storage like it when `clone` is set, with an empty
+    /// barcode for the backend to generate the next one.
+    ///
+    /// The form is cleared first. A `None` field leaves its widget empty.
+    pub fn fill_from_storage(&mut self, storage: &Storage, clone: bool) {
+        self.reset_form();
+
+        self.update_storage_id = if clone { None } else { storage.storage_id };
+        self.back_to_storage_list = true;
+        self.create_storage_product = Some(storage.product.clone());
+
+        let text = |value: &Option<String>| value.clone().unwrap_or_default();
+        let date = |value: Option<DateTime<Utc>>| {
+            let value = value?;
+            Date::new(
+                i16::try_from(value.year()).ok()?,
+                i8::try_from(value.month()).ok()?,
+                i8::try_from(value.day()).ok()?,
+            )
+            .ok()
+        };
+        let item = |id: Option<u64>, label: &str| {
+            vec![SelectItem {
+                id,
+                label: label.to_string(),
+            }]
+        };
+
+        self.create_storage_store_location_widget.selected = item(
+            storage.store_location.store_location_id,
+            &storage.store_location.store_location_name,
+        );
+        if let Some(supplier) = &storage.supplier {
+            self.create_storage_supplier_widget.selected =
+                item(supplier.supplier_id, &supplier.supplier_label);
+        }
+        if let Some(unit) = &storage.unit_quantity {
+            self.create_storage_unit_quantity_widget.selected =
+                item(unit.unit_id, &unit.unit_label);
+        }
+        if let Some(unit) = &storage.unit_concentration {
+            self.create_storage_unit_concentration_widget.selected =
+                item(unit.unit_id, &unit.unit_label);
+        }
+
+        self.create_storage_quantity = storage.storage_quantity.unwrap_or_default();
+        self.create_storage_concentration = storage.storage_concentration.unwrap_or_default();
+        self.create_storage_number_of_bag = storage.storage_number_of_bag.unwrap_or_default();
+        self.create_storage_number_of_carton = storage.storage_number_of_carton.unwrap_or_default();
+        self.create_storage_entry_date = date(storage.storage_entry_date);
+        self.create_storage_opening_date = date(storage.storage_opening_date);
+        self.create_storage_expiration_date = date(storage.storage_expiration_date);
+        self.create_storage_exit_date = date(storage.storage_exit_date);
+        self.create_storage_reference = text(&storage.storage_reference);
+        self.create_storage_batch_number = text(&storage.storage_batch_number);
+        if !clone {
+            self.create_storage_barecode = text(&storage.storage_barecode);
+        }
+        self.create_storage_comment = text(&storage.storage_comment);
+        self.create_storage_to_destroy = storage.storage_to_destroy;
     }
 
     /// Builds the storage to create from the fields of the form.
@@ -114,6 +171,7 @@ impl CreateStorageForm {
         };
 
         Storage {
+            storage_id: self.update_storage_id,
             storage_entry_date: date(self.create_storage_entry_date),
             storage_exit_date: date(self.create_storage_exit_date),
             storage_opening_date: date(self.create_storage_opening_date),
@@ -175,6 +233,8 @@ impl CreateStorageForm {
         // We can not set selected_layout as when new is called statics (in config.rs) have not been initialized yet.
         CreateStorageForm {
             create_storage_product: None,
+            update_storage_id: None,
+            back_to_storage_list: false,
             // Only the store locations that can store.
             create_storage_store_location_widget: EguiSelect2::new(
                 Arc::new(|shared_suggestions, limit, offset, query| {
@@ -244,12 +304,13 @@ impl CreateStorageForm {
         }
     }
 
-    /// Renders the create storage form of the product to store.
+    /// Renders the storage form of the product to store.
     ///
     /// It shows the product name, then the fields of the storage: the
     /// concentration for a biological product, the numbers of bags and
     /// cartons for a consumable, the other fields for all; then the number of
-    /// storages to create, and the Cancel and Create buttons.
+    /// storages to create, except to update a storage, and the Cancel and
+    /// Create (or Update) buttons.
     pub fn render(
         &mut self,
         ui: &mut egui::Ui,
@@ -269,13 +330,23 @@ impl CreateStorageForm {
 
         application_state.search_rect = form_rect;
 
-        // Fields shown for the product type, as documented above.
+        // Fields shown for the product type, as documented above. The
+        // storages of the storage list come with the product name only, not
+        // its type: a field with a value is shown too, to update or clone it.
         let product_type = self
             .create_storage_product
             .as_ref()
             .map(|product| &product.product_type);
-        let is_biological = matches!(product_type, Some(ProductType::Bio));
-        let is_consumable = matches!(product_type, Some(ProductType::Cons));
+        let is_biological = matches!(product_type, Some(ProductType::Bio))
+            || self.create_storage_concentration.abs() > 0.0
+            || !self
+                .create_storage_unit_concentration_widget
+                .selected
+                .is_empty();
+        let is_consumable = matches!(product_type, Some(ProductType::Cons))
+            || self.create_storage_number_of_bag != 0
+            || self.create_storage_number_of_carton != 0;
+        let is_update = self.update_storage_id.is_some();
 
         let response = ui.vertical(|ui| {
             ui.scope_builder(egui::UiBuilder::new().max_rect(form_rect), |ui| {
@@ -409,17 +480,19 @@ impl CreateStorageForm {
                                     });
 
                                     // Number of storages to create, and whether they share
-                                    // the same barcode.
-                                    tui.ui(|ui| {
-                                        ui.horizontal(|ui| {
-                                            ui.label(t!("create_storage_form_nb_items"));
-                                            ui.add(egui::DragValue::new(&mut self.create_storage_nb_items).range(1..=u64::MAX));
-                                            ui.add_enabled(
-                                                self.create_storage_nb_items > 1,
-                                                Checkbox::new(&mut self.create_storage_identical_barecode, t!("create_storage_form_identical_barecode")),
-                                            );
+                                    // the same barcode; one storage is updated.
+                                    if !is_update {
+                                        tui.ui(|ui| {
+                                            ui.horizontal(|ui| {
+                                                ui.label(t!("create_storage_form_nb_items"));
+                                                ui.add(egui::DragValue::new(&mut self.create_storage_nb_items).range(1..=u64::MAX));
+                                                ui.add_enabled(
+                                                    self.create_storage_nb_items > 1,
+                                                    Checkbox::new(&mut self.create_storage_identical_barecode, t!("create_storage_form_identical_barecode")),
+                                                );
+                                            });
                                         });
-                                    });
+                                    }
                                 });
 
                             ui.add_space(form_vertical_spacing);
@@ -437,16 +510,25 @@ impl CreateStorageForm {
                                     )
                                     .clicked()
                                 {
-                                    // Drop the storage and go back to the products.
+                                    // Drop the storage and go back to the list it came from.
+                                    application_state.active_page = if self.back_to_storage_list {
+                                        Page::StorageList
+                                    } else {
+                                        Page::ProductList
+                                    };
                                     self.reset_form();
-                                    application_state.active_page = Page::ProductList;
                                 }
 
                                 if ui
                                     .add(
                                         Button::icon_text(
                                             first_char(icons::BOX_ARROW_DOWN),
-                                            t!("create_storage_form_action_create").to_string(),
+                                            if is_update {
+                                                t!("create_storage_form_action_update")
+                                            } else {
+                                                t!("create_storage_form_action_create")
+                                            }
+                                            .to_string(),
                                         )
                                         .size(ButtonSize::Large),
                                     )
@@ -455,16 +537,19 @@ impl CreateStorageForm {
                                     match validators::storage::validate(self.to_storage()) {
                                         Ok(storage) => {
                                             self.storage_error = None;
-                                            application_state.action.push_back(
+                                            let storage = Box::new(storage);
+                                            application_state.action.push_back(if is_update {
+                                                Action::UpdateStorage(storage)
+                                            } else {
                                                 Action::CreateStorage {
-                                                    storage: Box::new(storage),
+                                                    storage,
                                                     nb_items: self.create_storage_nb_items,
                                                     identical_barecode: self
                                                         .create_storage_nb_items
                                                         > 1
                                                         && self.create_storage_identical_barecode,
-                                                },
-                                            );
+                                                }
+                                            });
                                         }
                                         Err(error) => self.storage_error = Some(error),
                                     }

@@ -35,6 +35,12 @@ pub struct StorageState {
     /// Ids of the storages the backend just created, taken by the application
     /// to show the storages of their product in the storage list.
     pub saved_storage_ids: SharedStorageIds,
+    /// Storage whose history the storage list shows, instead of the storages
+    /// of the search form, if any.
+    pub history_storage_id: Option<u64>,
+    /// Storage to delete, with its description, waiting for the user to
+    /// confirm it.
+    pub delete_storage: Option<(u64, String)>,
 }
 
 /// State for the store-location list page.

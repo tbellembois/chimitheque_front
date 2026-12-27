@@ -1,3 +1,4 @@
+pub(crate) mod borrower;
 pub(crate) mod casnumber;
 pub(crate) mod cenumber;
 pub(crate) mod classofcompound;
