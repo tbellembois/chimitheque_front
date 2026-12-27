@@ -7,6 +7,7 @@ use crate::api::permission::get_permissions;
 use crate::api::product::{get_products, save_product};
 use crate::api::pubchemproduct::get_pubchem_product;
 use crate::api::pubchemsearch::get_pubchem_autocomplete;
+use crate::api::stock::get_stock;
 use crate::api::storage::{create_storage, export_storages, get_storages};
 use crate::api::storelocation::get_store_locations;
 use crate::api::versioninfo::get_version_info;
@@ -752,6 +753,13 @@ impl eframe::App for App {
                     toggle_bookmark(
                         product_id,
                         Arc::clone(&self.product_state.products),
+                        self.sender(),
+                    );
+                }
+                Action::GetStock(product_id) => {
+                    get_stock(
+                        product_id,
+                        Arc::clone(&self.product_state.stock),
                         self.sender(),
                     );
                 }

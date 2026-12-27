@@ -2,6 +2,7 @@ use chimitheque_types::permission::ProtectedItem;
 use chimitheque_types::person::Person;
 use chimitheque_types::pubchem::Autocomplete;
 use chimitheque_types::pubchemproduct::PubchemProduct;
+use chimitheque_types::stock::Stock;
 use chimitheque_types::storage::Storage;
 use chimitheque_types::versioninfo::VersionInfo;
 use chimitheque_types::{entity::Entity, product::Product, storelocation::StoreLocation};
@@ -24,6 +25,8 @@ pub type SharedVersionInfo = Arc<Mutex<Option<VersionInfo>>>;
 pub type SharedProductId = Arc<Mutex<Option<u64>>>;
 /// Ids of the last created storages, set when the backend saved them.
 pub type SharedStorageIds = Arc<Mutex<Option<Vec<u64>>>>;
+/// Stock of a product, set when the backend computed it.
+pub type SharedStock = Arc<Mutex<Option<Vec<Stock>>>>;
 
 #[derive(Clone, PartialEq, Default)]
 pub enum PermissionStatus {

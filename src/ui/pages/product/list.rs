@@ -1,6 +1,6 @@
 use egui_phosphor::regular as icons;
 use egui_taffy::TuiBuilderLogic;
-use elegance::{Accent, Button, ButtonSize};
+use elegance::{Accent, Button, ButtonSize, Modal};
 use rust_i18n::t;
 
 use crate::{
@@ -132,5 +132,60 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         }
 
         app.state.scrollarea_was_near_bottom = near_bottom;
+    }
+
+    // The stock of the product whose compute stock button was clicked, in a
+    // popup shown once the backend computed it, until it is closed.
+    let mut stock_lock = app
+        .product_state
+        .stock
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(stock) = stock_lock.as_ref() {
+        let mut open = true;
+        Modal::new("product_stock", &mut open)
+            .heading(format!(
+                "{} {}",
+                t!("product_stock_title"),
+                app.product_state.stock_product_name
+            ))
+            .header_icon(icons::STACK)
+            .show(ui.ctx(), |ui| {
+                if stock.is_empty() {
+                    ui.label(t!("product_stock_empty"));
+                } else {
+                    egui::Grid::new("product_stock_grid")
+                        .striped(true)
+                        .num_columns(2)
+                        .show(ui, |ui| {
+                            ui.strong(t!("product_stock_store_location"));
+                            ui.strong(t!("product_stock_quantity"));
+                            ui.end_row();
+
+                            for line in stock {
+                                ui.label(
+                                    line.store_location
+                                        .store_location_full_path
+                                        .as_deref()
+                                        .unwrap_or(&line.store_location.store_location_name),
+                                );
+                                // At most 3 decimals: the sums of converted
+                                // quantities, e.g. 0.1 + 0.2, are not exact.
+                                let quantity = format!("{:.3}", line.quantity);
+                                let quantity = quantity.trim_end_matches('0').trim_end_matches('.');
+                                ui.label(format!(
+                                    "{quantity} {}",
+                                    line.unit
+                                        .as_ref()
+                                        .map_or("", |unit| unit.unit_label.as_str())
+                                ));
+                                ui.end_row();
+                            }
+                        });
+                }
+            });
+        if !open {
+            *stock_lock = None;
+        }
     }
 }

@@ -44,6 +44,8 @@ pub enum Action {
     ResetSearchFilters,
     /// Bookmarks the product of this id, or removes its bookmark.
     ToggleBookmark(u64),
+    /// Computes the stock of the product of this id.
+    GetStock(u64),
 }
 
 /// Application state.

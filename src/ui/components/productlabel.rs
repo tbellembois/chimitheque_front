@@ -194,7 +194,10 @@ pub fn render_product_label(app: &mut App, ui: &mut egui::Ui, product: Product) 
                         ))
                         .clicked()
                     {
-                        todo!()
+                        app.product_state
+                            .stock_product_name
+                            .clone_from(&product.name.name_label);
+                        app.state.action.push_back(Action::GetStock(product_id));
                     }
                 });
 
