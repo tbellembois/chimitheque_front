@@ -131,7 +131,15 @@ impl SearchForm {
         // We can not set selected_layout as when new is called statics (in config.rs) have not been initialized yet.
         SearchForm {
             search_store_location_widget: EguiSelect2::new(
-                Arc::new(crate::api::storelocation::load_suggestions),
+                Arc::new(|shared_suggestions, limit, offset, query| {
+                    crate::api::storelocation::load_suggestions(
+                        false,
+                        shared_suggestions,
+                        limit,
+                        offset,
+                        query,
+                    );
+                }),
                 t!("select2_hint_store_location").as_str(),
                 Some(translations.clone()),
                 None,

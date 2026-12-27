@@ -2,7 +2,7 @@ use crate::{
     elog,
     error::apperror::AppError,
     keycloak::get_token,
-    types::{SharedStorageAndCountList, SharedString},
+    types::{SharedStorageAndCountList, SharedStorageIds, SharedString},
 };
 use chimitheque_types::{requestfilter::RequestFilter, storage::Storage};
 use wasm_rs_shared_channel::spsc::Sender;
@@ -150,6 +150,78 @@ pub fn get_storages(
         elog!(
             info,
             format!("getting storages (offset: {offset}) \u{E06C} done")
+        );
+    });
+}
+
+/// Sends `storage` to the backend to create `nb_items` copies of it, sharing
+/// the same barcode with `identical_barecode`, and sets
+/// `shared_saved_storage_ids` to the ids of the created storages.
+pub fn create_storage(
+    storage: &Storage,
+    nb_items: u64,
+    identical_barecode: bool,
+    shared_saved_storage_ids: SharedStorageIds,
+    channel_sender: Sender<i32>,
+) {
+    let product_name = storage.product.name.name_label.clone();
+    let url = format!(
+        "{}{}storages?nb_items={nb_items}&identical_barecode={identical_barecode}",
+        crate::config::BACKEND_BASE_URL.as_str(),
+        crate::config::BACKEND_PATH.as_str(),
+    );
+
+    let body = match serde_json::to_vec(storage) {
+        Ok(body) => body,
+        Err(e) => {
+            elog!(error, format!("{e}"));
+            return;
+        }
+    };
+
+    let request = ehttp::Request::post(url, body).with_headers(ehttp::Headers::new(&[
+        (
+            "Authorization",
+            format!("Bearer {}", get_token().unwrap_or_default()).as_str(),
+        ),
+        ("Content-Type", "application/json; charset=UTF-8;"),
+    ]));
+
+    let _ = channel_sender.send(&1_i32);
+
+    elog!(
+        info,
+        format!("creating {nb_items} storage(s) of {product_name}")
+    );
+
+    ehttp::fetch(request, move |mayerr_response| {
+        match mayerr_response {
+            Ok(response) => match crate::api::parse_json_response::<Vec<u64>>(&response) {
+                Ok(storage_ids) => {
+                    elog!(
+                        info,
+                        format!("storage(s) of {product_name} created (ids: {storage_ids:?})")
+                    );
+
+                    match shared_saved_storage_ids.lock() {
+                        Ok(mut saved_storage_ids) => *saved_storage_ids = Some(storage_ids),
+                        Err(e) => elog!(error, format!("{e}")),
+                    }
+                }
+                Err(e) => {
+                    elog!(error, format!("{e}"));
+                }
+            },
+            Err(e) => {
+                elog!(error, e.clone());
+            }
+        }
+
+        let _ = channel_sender.send(&(-1_i32));
+
+        elog!(
+            info,
+            format!("creating storage(s) of {product_name} \u{E06C} done")
         );
     });
 }

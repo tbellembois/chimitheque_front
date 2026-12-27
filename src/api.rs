@@ -52,5 +52,6 @@ pub(crate) mod symbol;
 pub(crate) mod tag;
 pub(crate) mod unitconcentration;
 pub(crate) mod unitmolecularweight;
+pub(crate) mod unitquantity;
 pub(crate) mod unittemperature;
 pub(crate) mod versioninfo;

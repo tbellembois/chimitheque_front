@@ -83,7 +83,10 @@ pub fn get_store_locations(
     });
 }
 
+/// Loads the store locations matching `query` as select2 suggestions, only
+/// those that can store when `can_store` is set.
 pub fn load_suggestions(
+    can_store: bool,
     shared_suggestions: &SharedSelect2Items,
     limit: usize,
     offset: usize,
@@ -93,6 +96,7 @@ pub fn load_suggestions(
         search: Some(query.to_string()),
         limit: Some(limit),
         offset: Some(offset),
+        store_location_can_store: can_store,
         ..Default::default()
     });
 

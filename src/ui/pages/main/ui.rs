@@ -260,6 +260,12 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
                 let state = &mut app.state;
                 app.create_product_form.render(ui, state);
             }
+            // The form was given the product to store when its store button was
+            // clicked.
+            Page::StorageCreate => {
+                let state = &mut app.state;
+                app.create_storage_form.render(ui, state);
+            }
         });
 
     // Update central panel rect.

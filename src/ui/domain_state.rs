@@ -1,8 +1,8 @@
 use crate::types::{
     GenericOrder, ProductsOrderBy, SharedEntityAndCountList, SharedPersonAndCountList,
     SharedProductAndCountList, SharedProductId, SharedPubchemAutocomplete, SharedPubchemProduct,
-    SharedStorageAndCountList, SharedStoreLocationAndCountList, SharedString, StoragesOrderBy,
-    StoreLocationsOrderBy,
+    SharedStorageAndCountList, SharedStorageIds, SharedStoreLocationAndCountList, SharedString,
+    StoragesOrderBy, StoreLocationsOrderBy,
 };
 
 /// State for the product list page.
@@ -27,6 +27,9 @@ pub struct StorageState {
     pub storages_show_archives: bool,
     pub storage_cards_shown: Vec<u64>,
     pub export_storages: SharedString,
+    /// Ids of the storages the backend just created, taken by the application
+    /// to show the storages of their product in the storage list.
+    pub saved_storage_ids: SharedStorageIds,
 }
 
 /// State for the store-location list page.

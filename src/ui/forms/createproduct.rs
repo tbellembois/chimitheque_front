@@ -1475,7 +1475,7 @@ impl CreateProductForm {
 
 /// The `egui_taffy` style of a form grid of `columns` equal columns, whose cells
 /// stretch to fill their column, spaced like the rest of the form.
-fn form_grid_style(columns: usize) -> taffy::Style {
+pub(crate) fn form_grid_style(columns: usize) -> taffy::Style {
     taffy::Style {
         display: taffy::Display::Grid,
         grid_template_columns: vec![flex(1.0); columns],
@@ -1495,7 +1495,7 @@ fn form_grid_style(columns: usize) -> taffy::Style {
 
 /// The `egui_taffy` style of a form grid cell placed in the `column` (from 1).
 /// A cell placed before the current column starts a new row.
-fn form_grid_column(column: i16) -> taffy::Style {
+pub(crate) fn form_grid_column(column: i16) -> taffy::Style {
     taffy::Style {
         grid_column: line(column),
         ..Default::default()
@@ -1504,7 +1504,7 @@ fn form_grid_column(column: i16) -> taffy::Style {
 
 /// Shows `add_contents` with the border of the select2 widgets with a
 /// selection when the field is `filled` in, and without a border otherwise.
-fn filled_frame<R>(
+pub(crate) fn filled_frame<R>(
     ui: &mut egui::Ui,
     filled: bool,
     add_contents: impl FnOnce(&mut egui::Ui) -> R,
@@ -1539,7 +1539,7 @@ fn items<T>(values: Option<&Vec<T>>, item: impl Fn(&T) -> SelectItem) -> Vec<Sel
 
 /// Shows a validation error as a red badge, for the text fields and the
 /// select2 widgets of the form.
-fn error_badge(ui: &mut egui::Ui, error: &str) -> egui::Response {
+pub(crate) fn error_badge(ui: &mut egui::Ui, error: &str) -> egui::Response {
     ui.add(Badge::new(error, BadgeTone::Danger).preserve_case())
 }
 

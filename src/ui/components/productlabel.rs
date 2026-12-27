@@ -118,7 +118,9 @@ pub fn render_product_label(app: &mut App, ui: &mut egui::Ui, product: Product) 
                         ))
                         .clicked()
                     {
-                        todo!()
+                        app.create_storage_form.reset_form();
+                        app.create_storage_form.create_storage_product = Some(product.clone());
+                        app.state.active_page = Page::StorageCreate;
                     }
 
                     if app.has_permission(

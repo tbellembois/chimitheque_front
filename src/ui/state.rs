@@ -11,6 +11,7 @@ pub enum Page {
     ProductCreate,
     ProductUpdate,
     StorageList,
+    StorageCreate,
     StorelocationList,
     EntityList,
     Pubchem,
@@ -33,6 +34,13 @@ pub enum Action {
     ExportStorages,
     CreateProduct(Box<chimitheque_types::product::Product>),
     UpdateProduct(Box<chimitheque_types::product::Product>),
+    CreateStorage {
+        storage: Box<chimitheque_types::storage::Storage>,
+        /// Number of copies of the storage to create.
+        nb_items: u64,
+        /// Whether the copies share the same barcode.
+        identical_barecode: bool,
+    },
     ResetSearchFilters,
 }
 

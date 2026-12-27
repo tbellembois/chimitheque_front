@@ -6,7 +6,7 @@ use crate::api::permission::get_permissions;
 use crate::api::product::{get_products, save_product};
 use crate::api::pubchemproduct::get_pubchem_product;
 use crate::api::pubchemsearch::get_pubchem_autocomplete;
-use crate::api::storage::{export_storages, get_storages};
+use crate::api::storage::{create_storage, export_storages, get_storages};
 use crate::api::storelocation::get_store_locations;
 use crate::api::versioninfo::get_version_info;
 use crate::config::{
@@ -23,6 +23,7 @@ use crate::ui::domain_state::{
     EntityState, PeopleState, ProductState, PubchemState, StorageState, StoreLocationState,
 };
 use crate::ui::forms::createproduct::CreateProductForm;
+use crate::ui::forms::createstorage::CreateStorageForm;
 use crate::ui::forms::search::SearchForm;
 use crate::ui::pages::main;
 use crate::ui::state::{Action, Page};
@@ -66,6 +67,9 @@ pub struct App {
 
     // Create product form.
     pub create_product_form: CreateProductForm,
+
+    // Create storage form.
+    pub create_storage_form: CreateStorageForm,
 
     // Version info.
     pub version_info: SharedVersionInfo,
@@ -112,6 +116,9 @@ impl App {
 
         // Create create product form.
         let create_product_form = CreateProductForm::new();
+
+        // Create create storage form.
+        let create_storage_form = CreateStorageForm::new();
 
         // Initialize textures.
         let mut textures = HashMap::new();
@@ -184,6 +191,7 @@ impl App {
 
             search_form,
             create_product_form,
+            create_storage_form,
 
             channel_sender,
             channel_receiver,
@@ -376,6 +384,9 @@ impl App {
         filter.order_by = Some(self.storage_state.storages_order_by.to_string());
         filter.order = SortOrder::from(&self.storage_state.storages_order);
         filter.storage_archive = Some(self.storage_state.storages_show_archives);
+        // The product id of the search form selects the storages of the
+        // product, not a storage.
+        filter.product = filter.id.take();
         filter
     }
 
@@ -559,6 +570,7 @@ impl eframe::App for App {
             // Set forms layout.
             self.search_form.apply_layout();
             self.create_product_form.apply_layout();
+            self.create_storage_form.apply_layout();
 
             // Get connected user.
             get_connected_user(Arc::clone(&self.connected_user), self.sender());
@@ -608,6 +620,29 @@ impl eframe::App for App {
             self.search_form.search_product_id = Some(product_id);
             self.state.action.push_back(Action::GetProducts(false));
             self.state.active_page = Page::ProductList;
+        }
+
+        // Once storages are created, show the storages of their product in the
+        // storage list, and clear the form.
+        let saved_storage_ids = match self.storage_state.saved_storage_ids.lock() {
+            Ok(mut saved_storage_ids) => saved_storage_ids.take(),
+            Err(e) => {
+                elog!(error, e.to_string());
+                None
+            }
+        };
+        if saved_storage_ids.is_some() {
+            let product_id = self
+                .create_storage_form
+                .create_storage_product
+                .as_ref()
+                .and_then(|product| product.product_id);
+            self.create_storage_form.reset_form();
+
+            self.search_form.search_offset = 0;
+            self.search_form.search_product_id = product_id;
+            self.state.action.push_back(Action::GetStorages(false));
+            self.state.active_page = Page::StorageList;
         }
 
         // Handle actions.
@@ -696,6 +731,19 @@ impl eframe::App for App {
                     save_product(
                         &product,
                         Arc::clone(&self.product_state.saved_product_id),
+                        self.sender(),
+                    );
+                }
+                Action::CreateStorage {
+                    storage,
+                    nb_items,
+                    identical_barecode,
+                } => {
+                    create_storage(
+                        &storage,
+                        nb_items,
+                        identical_barecode,
+                        Arc::clone(&self.storage_state.saved_storage_ids),
                         self.sender(),
                     );
                 }
@@ -809,6 +857,19 @@ impl eframe::App for App {
             .check_loading();
         self.create_product_form
             .create_product_supplier_refs_widget
+            .check_loading();
+
+        self.create_storage_form
+            .create_storage_store_location_widget
+            .check_loading();
+        self.create_storage_form
+            .create_storage_supplier_widget
+            .check_loading();
+        self.create_storage_form
+            .create_storage_unit_quantity_widget
+            .check_loading();
+        self.create_storage_form
+            .create_storage_unit_concentration_widget
             .check_loading();
 
         // Check export storages ready to download.

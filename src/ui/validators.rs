@@ -9,5 +9,6 @@ pub(crate) mod name;
 pub(crate) mod producerref;
 pub(crate) mod product;
 pub(crate) mod smiles;
+pub(crate) mod storage;
 pub(crate) mod supplierref;
 pub(crate) mod tag;

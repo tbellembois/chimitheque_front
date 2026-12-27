@@ -21,7 +21,7 @@ egui-phosphor = { version = "0.15.0", default-features = false, features = ["reg
 
 eframe = { version = "0.38.0", default-features = false }
 egui = { version = "0.38.0", default-features = false }
-egui_extras = { version = "0.38.0", default-features = false, features = ["all_loaders"] }
+egui_extras = { version = "0.38.0", default-features = false, features = ["all_loaders", "datepicker"] }
 ehttp = { version = "0.7.1", default-features = false }
 log = { version = "0.4.29", default-features = false }
 rust-i18n = { version = "3", default-features = false }
@@ -40,6 +40,8 @@ once_cell = "1.21.4"
 rfd = "0.17.2"
 egui-elegance = "0.22.0"
 egui_taffy = "0.17.0"
+jiff = { version = "1", default-features = false, features = ["std"] }
+chrono = { version = "0.4", default-features = false }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen-futures = "0.4.79"
