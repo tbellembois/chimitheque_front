@@ -1,8 +1,9 @@
 use crate::types::{
-    GenericOrder, ProductsOrderBy, SharedEntityAndCountList, SharedPersonAndCountList,
-    SharedProductAndCountList, SharedProductId, SharedPubchemAutocomplete, SharedPubchemProduct,
-    SharedStock, SharedStorageAndCountList, SharedStorageIds, SharedStoreLocationAndCountList,
-    SharedStoreLocationId, SharedString, StoragesOrderBy, StoreLocationsOrderBy,
+    GenericOrder, ProductsOrderBy, SharedChangedItemId, SharedEntityAndCountList,
+    SharedPersonAndCountList, SharedProductAndCountList, SharedProductId,
+    SharedPubchemAutocomplete, SharedPubchemProduct, SharedStock, SharedStorageAndCountList,
+    SharedStorageIds, SharedStoreLocationAndCountList, SharedString, StoragesOrderBy,
+    StoreLocationsOrderBy,
 };
 
 /// State for the product list page.
@@ -54,13 +55,15 @@ pub struct StoreLocationState {
     pub search_store_location_action_triggered: bool,
     /// Id of the store location the backend just created, updated or deleted,
     /// taken by the application to reload the store locations.
-    pub changed_store_location_id: SharedStoreLocationId,
+    pub changed_store_location_id: SharedChangedItemId,
     /// Store location to delete, with its name, waiting for the user to
     /// confirm it.
     pub delete_store_location: Option<(u64, String)>,
     /// Ids of the store locations whose action buttons are shown: hidden by
     /// default, as each button asks the backend for its permission.
     pub store_location_actions_shown: Vec<u64>,
+    /// Entity, with its name, the store locations are limited to.
+    pub filter_entity: Option<(u64, String)>,
 }
 
 /// State for the entity list page.
@@ -71,6 +74,14 @@ pub struct EntityState {
     pub search_entity: String,
     pub search_entity_last_edit: f64,
     pub search_entity_action_triggered: bool,
+    /// Id of the entity the backend just created, updated or deleted, taken
+    /// by the application to reload the entities.
+    pub changed_entity_id: SharedChangedItemId,
+    /// Entity to delete, with its name, waiting for the user to confirm it.
+    pub delete_entity: Option<(u64, String)>,
+    /// Ids of the entities whose action buttons are shown: hidden by
+    /// default, as each button asks the backend for its permission.
+    pub entity_actions_shown: Vec<u64>,
 }
 
 /// State for the people list page.
@@ -81,6 +92,8 @@ pub struct PeopleState {
     pub search_person: String,
     pub search_person_last_edit: f64,
     pub search_person_action_triggered: bool,
+    /// Entity, with its name, the people are limited to.
+    pub filter_entity: Option<(u64, String)>,
 }
 
 /// State for the `PubChem` search page.

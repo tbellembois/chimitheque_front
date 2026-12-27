@@ -6,9 +6,11 @@ use crate::{
         app::App,
         components::{
             card::card_toggle,
-            listsearch::list_search_bar,
+            confirmdelete::confirm_delete,
+            listsearch::{entity_filter_chip, list_search_bar},
             listtable::{
-                LIST_TABLE_ACTIONS_WIDTH, list_table_header, list_table_rows, sort_header_cell,
+                LIST_TABLE_TOGGLED_ACTIONS_WIDTH, list_table_header, list_table_rows,
+                sort_header_cell,
             },
             toolbar::toolbar,
         },
@@ -23,12 +25,8 @@ use egui_taffy::{
     TuiBuilderLogic,
     taffy::prelude::{flex, length, percent},
 };
-use elegance::{Accent, Button, ButtonSize, Modal};
+use elegance::{Accent, Button, ButtonSize};
 use rust_i18n::t;
-
-/// The width of the actions column: the toggle button and the 4 action
-/// buttons, wider than the actions of the other lists.
-const STORE_LOCATION_ACTIONS_WIDTH: f32 = LIST_TABLE_ACTIONS_WIDTH + 50.0;
 
 pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
     let hint_color = ui.visuals().weak_text_color.unwrap_or_else(|| {
@@ -75,6 +73,10 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
             app.state.action.push_back(Action::GetStorelocations);
         }
 
+        if entity_filter_chip(ui, &mut state.filter_entity) {
+            app.state.action.push_back(Action::GetStorelocations);
+        }
+
         ui.add_space(20.0);
 
         // The parent, the name, the entity, and the actions.
@@ -82,7 +84,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
             percent(0.25),
             flex(1.0),
             percent(0.2),
-            length(STORE_LOCATION_ACTIONS_WIDTH),
+            length(LIST_TABLE_TOGGLED_ACTIONS_WIDTH),
         ];
 
         list_table_header(ui, "storelocations_header", &columns, |tui| {
@@ -248,7 +250,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                             app.search_form.search_offset = 0;
                             app.storage_state.history_storage_id = None;
                             app.state.action.push_back(Action::GetStorages(false));
-                            app.state.active_page = Page::StorageList;
+                            app.state.show_page(Page::StorageList);
                         }
 
                         if let Some(store_location_id) = store_location_id
@@ -281,44 +283,21 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
     }
 
     // The store location to delete, once the user confirms it.
-    if let Some((store_location_id, name)) = app.store_location_state.delete_store_location.clone()
-    {
-        let mut open = true;
-        let mut confirmed = false;
-        let mut cancelled = false;
-        Modal::new("delete_store_location", &mut open)
-            .heading(t!("storelocation_delete_title").to_string())
-            .header_icon(icons::TRASH)
-            .header_accent(Accent::Red)
-            .alert(true)
-            .show(ui.ctx(), |ui| {
-                ui.label(t!("storelocation_delete_confirm", store_location = name));
-                ui.add_space(10.0);
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                    confirmed = ui
-                        .add(
-                            Button::icon_text(
-                                first_char(icons::TRASH),
-                                t!("storelocation_delete_action_delete").to_string(),
-                            )
-                            .accent(Accent::Red),
-                        )
-                        .clicked();
-                    cancelled = ui
-                        .add(Button::icon_text(
-                            first_char(icons::X),
-                            t!("storelocation_delete_action_cancel").to_string(),
-                        ))
-                        .clicked();
-                });
-            });
-        if confirmed {
-            app.state
-                .action
-                .push_back(Action::DeleteStoreLocation(store_location_id));
-        }
-        if confirmed || cancelled || !open {
-            app.store_location_state.delete_store_location = None;
-        }
+    let message = app
+        .store_location_state
+        .delete_store_location
+        .as_ref()
+        .map(|(_, name)| t!("storelocation_delete_confirm", store_location = name).to_string())
+        .unwrap_or_default();
+    if let Some(store_location_id) = confirm_delete(
+        ui,
+        "delete_store_location",
+        &mut app.store_location_state.delete_store_location,
+        &t!("storelocation_delete_title"),
+        &message,
+    ) {
+        app.state
+            .action
+            .push_back(Action::DeleteStoreLocation(store_location_id));
     }
 }

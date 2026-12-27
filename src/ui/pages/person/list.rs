@@ -2,7 +2,7 @@ use crate::{
     ui::{
         app::App,
         components::{
-            listsearch::list_search_bar,
+            listsearch::{entity_filter_chip, list_search_bar},
             listtable::{
                 LIST_TABLE_ACTIONS_WIDTH, list_table_header, list_table_rows, sort_header_cell,
             },
@@ -52,6 +52,10 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
             &mut app.people_state.search_person_last_edit,
             &mut app.people_state.search_person_action_triggered,
         ) {
+            app.state.action.push_back(Action::GetPeople);
+        }
+
+        if entity_filter_chip(ui, &mut app.people_state.filter_entity) {
             app.state.action.push_back(Action::GetPeople);
         }
 

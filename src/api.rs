@@ -1,4 +1,114 @@
-use crate::error::apperror::AppError;
+use crate::{elog, error::apperror::AppError, keycloak::get_token, types::SharedChangedItemId};
+use wasm_rs_shared_channel::spsc::Sender;
+
+/// The URL of the backend `path`, e.g. `entities/1`.
+fn backend_url(path: &str) -> String {
+    format!(
+        "{}{}{path}",
+        crate::config::BACKEND_BASE_URL.as_str(),
+        crate::config::BACKEND_PATH.as_str(),
+    )
+}
+
+/// The authorization header of the connected user.
+fn authorization_header() -> (&'static str, String) {
+    (
+        "Authorization",
+        format!("Bearer {}", get_token().unwrap_or_default()),
+    )
+}
+
+/// Sends `item`, named `name` in the logs, to the backend endpoint `path`
+/// (e.g. `entities`) to create it, or to update the item `id` when it is set,
+/// and sets `shared_changed_id` to the id the backend answers.
+pub(crate) fn save_item(
+    item: &impl serde::Serialize,
+    path: &str,
+    id: Option<u64>,
+    name: String,
+    shared_changed_id: SharedChangedItemId,
+    channel_sender: Sender<i32>,
+) {
+    let body = match serde_json::to_vec(item) {
+        Ok(body) => body,
+        Err(e) => {
+            elog!(error, format!("{e}"));
+            return;
+        }
+    };
+
+    let (authorization, token) = authorization_header();
+    let headers = ehttp::Headers::new(&[
+        (authorization, token.as_str()),
+        ("Content-Type", "application/json; charset=UTF-8;"),
+    ]);
+    let (verb, request) = match id {
+        Some(id) => (
+            "updating",
+            ehttp::Request::put(backend_url(&format!("{path}/{id}")), body),
+        ),
+        None => ("creating", ehttp::Request::post(backend_url(path), body)),
+    };
+    let request = request.with_headers(headers);
+
+    let _ = channel_sender.send(&1_i32);
+
+    elog!(info, format!("{verb} {path} {name}"));
+
+    let path = path.to_string();
+    ehttp::fetch(request, move |mayerr_response| {
+        match mayerr_response
+            .map_err(AppError::InternalError)
+            .and_then(|response| parse_json_response::<u64>(&response))
+        {
+            Ok(saved_id) => match shared_changed_id.lock() {
+                Ok(mut changed_id) => *changed_id = Some(saved_id),
+                Err(e) => elog!(error, format!("{e}")),
+            },
+            Err(e) => elog!(error, format!("{e}")),
+        }
+
+        let _ = channel_sender.send(&(-1_i32));
+
+        elog!(info, format!("{verb} {path} {name} \u{E06C} done"));
+    });
+}
+
+/// Deletes the item `id` of the backend endpoint `path` (e.g. `entities`),
+/// and sets `shared_changed_id` to its id.
+pub(crate) fn delete_item(
+    path: &str,
+    id: u64,
+    shared_changed_id: SharedChangedItemId,
+    channel_sender: Sender<i32>,
+) {
+    let (authorization, token) = authorization_header();
+    let mut request = ehttp::Request::get(backend_url(&format!("{path}/{id}")))
+        .with_headers(ehttp::Headers::new(&[(authorization, token.as_str())]));
+    request.method = ehttp::Method::DELETE;
+
+    let _ = channel_sender.send(&1_i32);
+
+    elog!(info, format!("deleting {path} {id}"));
+
+    let path = path.to_string();
+    ehttp::fetch(request, move |mayerr_response| {
+        match mayerr_response
+            .map_err(AppError::InternalError)
+            .and_then(|response| check_empty_response(&response))
+        {
+            Ok(()) => match shared_changed_id.lock() {
+                Ok(mut changed_id) => *changed_id = Some(id),
+                Err(e) => elog!(error, format!("{e}")),
+            },
+            Err(e) => elog!(error, format!("{e}")),
+        }
+
+        let _ = channel_sender.send(&(-1_i32));
+
+        elog!(info, format!("deleting {path} {id} \u{E06C} done"));
+    });
+}
 
 /// Generic response parser: deserializes a 200 JSON body into `T`,
 /// or maps HTTP errors to `AppError`.

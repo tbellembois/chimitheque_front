@@ -15,6 +15,7 @@ pub enum Page {
     StorelocationList,
     StorelocationCreate,
     EntityList,
+    EntityCreate,
     Pubchem,
     PeopleList,
 }
@@ -57,6 +58,9 @@ pub enum Action {
     /// Creates the store location, or updates it when it has an id.
     SaveStoreLocation(Box<chimitheque_types::storelocation::StoreLocation>),
     DeleteStoreLocation(u64),
+    /// Creates the entity, or updates it when it has an id.
+    SaveEntity(Box<chimitheque_types::entity::Entity>),
+    DeleteEntity(u64),
     /// Lends the storage to the borrower, or returns it when it is borrowed.
     ToggleBorrowing {
         storage_id: u64,
@@ -97,6 +101,26 @@ pub struct ApplicationState {
     pub action: VecDeque<Action>,
     // Whether dark mode is enabled.
     pub darkmode: bool,
+}
+
+impl ApplicationState {
+    /// Shows `page`, from another tab: the tab bar selects the tab of the
+    /// page, without fetching its default list.
+    pub fn show_page(&mut self, page: Page) {
+        self.active_tab = match page {
+            Page::ProductList
+            | Page::ProductCreate
+            | Page::ProductUpdate
+            | Page::StorageList
+            | Page::StorageCreate => 1,
+            Page::Pubchem => 2,
+            Page::StorelocationList | Page::StorelocationCreate => 3,
+            Page::EntityList | Page::EntityCreate => 4,
+            Page::PeopleList => 5,
+        };
+        self.previous_tab = self.active_tab;
+        self.active_page = page;
+    }
 }
 
 impl Default for ApplicationState {

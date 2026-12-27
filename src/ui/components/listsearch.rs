@@ -69,3 +69,30 @@ pub fn list_search_bar(
     })
     .inner
 }
+
+/// Shows the entity `filter` of a list page, when it is set, as a button
+/// that removes it.
+///
+/// Returns whether the filter was removed, and so the list must be fetched
+/// again.
+pub fn entity_filter_chip(ui: &mut egui::Ui, filter: &mut Option<(u64, String)>) -> bool {
+    let Some((_, entity_name)) = filter.as_ref() else {
+        return false;
+    };
+
+    let removed = ui
+        .add(
+            Button::icon_text(
+                first_char(icons::X),
+                t!("list_filter_entity", entity = entity_name).to_string(),
+            )
+            .size(ButtonSize::Small)
+            .accent(elegance::Accent::Blue),
+        )
+        .on_hover_text(t!("list_filter_remove"))
+        .clicked();
+    if removed {
+        *filter = None;
+    }
+    removed
+}

@@ -25,8 +25,9 @@ pub type SharedVersionInfo = Arc<Mutex<Option<VersionInfo>>>;
 pub type SharedProductId = Arc<Mutex<Option<u64>>>;
 /// Ids of the last created storages, set when the backend saved them.
 pub type SharedStorageIds = Arc<Mutex<Option<Vec<u64>>>>;
-/// Id of the last store location the backend created, updated or deleted.
-pub type SharedStoreLocationId = Arc<Mutex<Option<u64>>>;
+/// Id of the last item (store location, entity…) the backend created,
+/// updated or deleted.
+pub type SharedChangedItemId = Arc<Mutex<Option<u64>>>;
 /// Stock of a product, set when the backend computed it.
 pub type SharedStock = Arc<Mutex<Option<Vec<Stock>>>>;
 

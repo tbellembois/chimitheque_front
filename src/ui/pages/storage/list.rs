@@ -1,6 +1,6 @@
 use egui_phosphor::regular as icons;
 use egui_taffy::TuiBuilderLogic;
-use elegance::{Accent, Button, ButtonSize, Modal};
+use elegance::{Accent, Button, ButtonSize};
 use rust_i18n::t;
 
 use crate::{
@@ -9,6 +9,7 @@ use crate::{
         app::App,
         components::{
             card::card_list,
+            confirmdelete::confirm_delete,
             orderbar::order_bar,
             storagelabel::render_storage_label,
             toolbar::{toolbar, toolbar_spacer},
@@ -155,44 +156,22 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
     }
 
     // The storage to delete, once the user confirms it.
-    if let Some((storage_id, description)) = app.storage_state.delete_storage.clone() {
-        let mut open = true;
-        let mut confirmed = false;
-        let mut cancelled = false;
-        Modal::new("delete_storage", &mut open)
-            .heading(t!("storage_delete_title").to_string())
-            .header_icon(icons::TRASH)
-            .header_accent(Accent::Red)
-            .alert(true)
-            .show(ui.ctx(), |ui| {
-                ui.label(t!("storage_delete_confirm", storage = description));
-                ui.add_space(10.0);
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                    confirmed = ui
-                        .add(
-                            Button::icon_text(
-                                first_char(icons::TRASH),
-                                t!("storage_delete_action_delete").to_string(),
-                            )
-                            .accent(Accent::Red),
-                        )
-                        .clicked();
-                    cancelled = ui
-                        .add(Button::icon_text(
-                            first_char(icons::X),
-                            t!("storage_delete_action_cancel").to_string(),
-                        ))
-                        .clicked();
-                });
-            });
-        if confirmed {
-            app.state
-                .action
-                .push_back(Action::DeleteStorage(storage_id));
-        }
-        if confirmed || cancelled || !open {
-            app.storage_state.delete_storage = None;
-        }
+    let message = app
+        .storage_state
+        .delete_storage
+        .as_ref()
+        .map(|(_, description)| t!("storage_delete_confirm", storage = description).to_string())
+        .unwrap_or_default();
+    if let Some(storage_id) = confirm_delete(
+        ui,
+        "delete_storage",
+        &mut app.storage_state.delete_storage,
+        &t!("storage_delete_title"),
+        &message,
+    ) {
+        app.state
+            .action
+            .push_back(Action::DeleteStorage(storage_id));
     }
 
     // The storage to lend, if any.

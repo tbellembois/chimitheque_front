@@ -12,8 +12,9 @@ use crate::api::stock::get_stock;
 use crate::api::storage::{
     delete_storage, export_storages, get_storages, save_storage, toggle_storage_archive,
 };
-use crate::api::storelocation::{delete_store_location, get_store_locations, save_store_location};
+use crate::api::storelocation::get_store_locations;
 use crate::api::versioninfo::get_version_info;
+use crate::api::{delete_item, save_item};
 use crate::config::{
     FAINT_BG_COLOR, HOVERED_BG_COLOR, HOVERED_STROKE, INPUT_FILLED_STROKE, NORMAL_BG_COLOR,
     NORMAL_STROKE, SELECT2_BORDER_WHEN_SELECTED_STROKE, SELECTED_BG_COLOR, SELECTED_STROKE,
@@ -28,6 +29,7 @@ use crate::ui::domain_state::{
     EntityState, PeopleState, ProductState, PubchemState, StorageState, StoreLocationState,
 };
 use crate::ui::forms::borrowstorage::BorrowStorageForm;
+use crate::ui::forms::createentity::CreateEntityForm;
 use crate::ui::forms::createproduct::CreateProductForm;
 use crate::ui::forms::createstorage::CreateStorageForm;
 use crate::ui::forms::createstorelocation::CreateStoreLocationForm;
@@ -84,6 +86,9 @@ pub struct App {
     // Create store location form.
     pub create_store_location_form: CreateStoreLocationForm,
 
+    // Create entity form.
+    pub create_entity_form: CreateEntityForm,
+
     // Version info.
     pub version_info: SharedVersionInfo,
     // User information.
@@ -138,6 +143,9 @@ impl App {
 
         // Create create store location form.
         let create_store_location_form = CreateStoreLocationForm::new();
+
+        // Create create entity form.
+        let create_entity_form = CreateEntityForm::new();
 
         // Initialize textures.
         let mut textures = HashMap::new();
@@ -213,6 +221,7 @@ impl App {
             create_storage_form,
             borrow_storage_form,
             create_store_location_form,
+            create_entity_form,
 
             channel_sender,
             channel_receiver,
@@ -606,6 +615,7 @@ impl eframe::App for App {
             self.create_product_form.apply_layout();
             self.create_storage_form.apply_layout();
             self.create_store_location_form.apply_layout();
+            self.create_entity_form.apply_layout();
 
             // Get connected user.
             get_connected_user(Arc::clone(&self.connected_user), self.sender());
@@ -699,6 +709,23 @@ impl eframe::App for App {
             self.state.action.push_back(Action::GetStorelocations);
         }
 
+        // Once an entity is created, updated or deleted, reload the
+        // entities, and leave the form for the list.
+        let changed_entity_id = match self.entity_state.changed_entity_id.lock() {
+            Ok(mut changed_id) => changed_id.take(),
+            Err(e) => {
+                elog!(error, e.to_string());
+                None
+            }
+        };
+        if changed_entity_id.is_some() {
+            if matches!(self.state.active_page, Page::EntityCreate) {
+                self.create_entity_form.reset_form();
+                self.state.active_page = Page::EntityList;
+            }
+            self.state.action.push_back(Action::GetEntities);
+        }
+
         // Handle actions.
         while let Some(action) = self.state.action.pop_front() {
             match action {
@@ -730,6 +757,11 @@ impl eframe::App for App {
                         &RequestFilter {
                             // limit: Some(SEARCH_LIMIT),
                             search: Some(self.store_location_state.search_store_location.clone()),
+                            entity: self
+                                .store_location_state
+                                .filter_entity
+                                .as_ref()
+                                .map(|(entity_id, _)| *entity_id),
                             order: SortOrder::from(
                                 &self.store_location_state.store_locations_order,
                             ),
@@ -859,16 +891,38 @@ impl eframe::App for App {
                     );
                 }
                 Action::SaveStoreLocation(store_location) => {
-                    save_store_location(
+                    save_item(
                         &store_location,
+                        "store_locations",
+                        store_location.store_location_id,
+                        store_location.store_location_name.clone(),
                         Arc::clone(&self.store_location_state.changed_store_location_id),
                         self.sender(),
                     );
                 }
                 Action::DeleteStoreLocation(store_location_id) => {
-                    delete_store_location(
+                    delete_item(
+                        "store_locations",
                         store_location_id,
                         Arc::clone(&self.store_location_state.changed_store_location_id),
+                        self.sender(),
+                    );
+                }
+                Action::SaveEntity(entity) => {
+                    save_item(
+                        &entity,
+                        "entities",
+                        entity.entity_id,
+                        entity.entity_name.clone(),
+                        Arc::clone(&self.entity_state.changed_entity_id),
+                        self.sender(),
+                    );
+                }
+                Action::DeleteEntity(entity_id) => {
+                    delete_item(
+                        "entities",
+                        entity_id,
+                        Arc::clone(&self.entity_state.changed_entity_id),
                         self.sender(),
                     );
                 }
@@ -886,6 +940,11 @@ impl eframe::App for App {
                         &RequestFilter {
                             // limit: Some(SEARCH_LIMIT),
                             search: Some(self.people_state.search_person.clone()),
+                            entity: self
+                                .people_state
+                                .filter_entity
+                                .as_ref()
+                                .map(|(entity_id, _)| *entity_id),
                             order: SortOrder::from(&self.people_state.people_order),
                             // order_by: Some(self.store_locations_order_by.to_string()),
                             ..Default::default()
@@ -1004,6 +1063,9 @@ impl eframe::App for App {
             .check_loading();
         self.create_store_location_form
             .create_store_location_parent_widget
+            .check_loading();
+        self.create_entity_form
+            .create_entity_managers_widget
             .check_loading();
 
         // Check export storages ready to download.

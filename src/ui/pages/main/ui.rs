@@ -264,6 +264,12 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
             // clicked.
             // The form was filled in with the store location to update, or the
             // parent of the new one, when its button was clicked.
+            // The form was filled in with the entity to update when its button
+            // was clicked.
+            Page::EntityCreate => {
+                let state = &mut app.state;
+                app.create_entity_form.render(ui, state);
+            }
             Page::StorelocationCreate => {
                 let state = &mut app.state;
                 app.create_store_location_form.render(ui, state);

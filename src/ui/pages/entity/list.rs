@@ -1,14 +1,19 @@
+use chimitheque_types::permission::ProtectedItem;
+
 use crate::{
     ui::{
         app::App,
         components::{
+            card::card_toggle,
+            confirmdelete::confirm_delete,
             listsearch::list_search_bar,
             listtable::{
-                LIST_TABLE_ACTIONS_WIDTH, list_table_header, list_table_rows, sort_header_cell,
+                LIST_TABLE_TOGGLED_ACTIONS_WIDTH, list_table_header, list_table_rows,
+                sort_header_cell,
             },
             toolbar::toolbar,
         },
-        state::Action,
+        state::{Action, Page},
     },
     utils::first_char,
 };
@@ -18,7 +23,7 @@ use egui_taffy::{
     TuiBuilderLogic,
     taffy::prelude::{flex, length},
 };
-use elegance::{Button, ButtonSize};
+use elegance::{Accent, Button, ButtonSize};
 use rust_i18n::t;
 
 pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -42,7 +47,10 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                 .size(ButtonSize::Medium),
             )
             .clicked()
-        }) {}
+        }) {
+            app.create_entity_form.reset_form();
+            app.state.active_page = Page::EntityCreate;
+        }
     });
 
     if let Ok(maybe_entities_and_count) = app.get_entities_and_count()
@@ -62,7 +70,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         ui.add_space(20.0);
 
         // The name, and the actions.
-        let columns = [flex(1.0), length(LIST_TABLE_ACTIONS_WIDTH)];
+        let columns = [flex(1.0), length(LIST_TABLE_TOGGLED_ACTIONS_WIDTH)];
 
         list_table_header(ui, "entities_header", &columns, |tui| {
             if sort_header_cell(
@@ -122,9 +130,135 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                 }
             });
 
+            // The actions, behind a toggle button as in the product and
+            // storage cards, so that their permissions are asked only for the
+            // rows the user opens; each if the connected user may do it:
+            // edit, show the store locations, show the people and delete.
+            // The backend only allows deleting an entity without members nor
+            // store locations.
+            let entity_id = entity.entity_id;
+            let permissions = app.permissions.clone();
             tui.ui(|ui| {
-                ui.label("todo");
+                ui.horizontal(|ui| {
+                    let actions_shown = &mut app.entity_state.entity_actions_shown;
+                    let toggle_id = entity_id.unwrap_or_default();
+                    card_toggle(ui, actions_shown, toggle_id, false);
+                    if !actions_shown.contains(&toggle_id) {
+                        return;
+                    }
+
+                    if app.has_permission(
+                        &ProtectedItem::Entities,
+                        entity_id,
+                        &ehttp::Method::PUT,
+                        &permissions,
+                    ) && ui
+                        .add(
+                            Button::icon(
+                                first_char(icons::PENCIL),
+                                t!("entity_action_edit").to_string(),
+                            )
+                            .size(ButtonSize::Small),
+                        )
+                        .clicked()
+                    {
+                        app.create_entity_form.fill(&entity);
+                        app.state.active_page = Page::EntityCreate;
+                    }
+
+                    // Its store locations and its people, with the entity
+                    // filter of their list, where it can be removed.
+                    let Some(entity_id) = entity_id else {
+                        return;
+                    };
+                    let filter = Some((entity_id, entity.entity_name.clone()));
+
+                    if entity
+                        .entity_nb_store_locations
+                        .is_some_and(|nb_store_locations| nb_store_locations > 0)
+                        && app.has_permission(
+                            &ProtectedItem::StoreLocations,
+                            None,
+                            &ehttp::Method::GET,
+                            &permissions,
+                        )
+                        && ui
+                            .add(
+                                Button::icon(
+                                    first_char(icons::WAREHOUSE),
+                                    t!("entity_action_store_locations").to_string(),
+                                )
+                                .size(ButtonSize::Small),
+                            )
+                            .clicked()
+                    {
+                        app.store_location_state.filter_entity.clone_from(&filter);
+                        app.state.action.push_back(Action::GetStorelocations);
+                        app.state.show_page(Page::StorelocationList);
+                    }
+
+                    if entity
+                        .entity_nb_people
+                        .is_some_and(|nb_people| nb_people > 0)
+                        && app.has_permission(
+                            &ProtectedItem::People,
+                            None,
+                            &ehttp::Method::GET,
+                            &permissions,
+                        )
+                        && ui
+                            .add(
+                                Button::icon(
+                                    first_char(icons::USERS),
+                                    t!("entity_action_people").to_string(),
+                                )
+                                .size(ButtonSize::Small),
+                            )
+                            .clicked()
+                    {
+                        app.people_state.filter_entity.clone_from(&filter);
+                        app.state.action.push_back(Action::GetPeople);
+                        app.state.show_page(Page::PeopleList);
+                    }
+
+                    if app.has_permission(
+                        &ProtectedItem::Entities,
+                        Some(entity_id),
+                        &ehttp::Method::DELETE,
+                        &permissions,
+                    ) && ui
+                        .add(
+                            Button::icon(
+                                first_char(icons::TRASH),
+                                t!("entity_action_delete").to_string(),
+                            )
+                            .size(ButtonSize::Small)
+                            .accent(Accent::Red),
+                        )
+                        .clicked()
+                    {
+                        app.entity_state.delete_entity =
+                            Some((entity_id, entity.entity_name.clone()));
+                    }
+                });
             });
         });
+    }
+
+    // The entity to delete, once the user confirms it.
+    let message = app
+        .entity_state
+        .delete_entity
+        .as_ref()
+        .map(|(_, name)| t!("entity_delete_confirm", entity = name).to_string())
+        .unwrap_or_default();
+    if let Some(entity_id) = confirm_delete(
+        ui,
+        "delete_entity",
+        &mut app.entity_state.delete_entity,
+        &t!("entity_delete_title"),
+        &message,
+    ) {
+        app.state.action.push_back(Action::DeleteEntity(entity_id));
     }
 }

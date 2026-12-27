@@ -3,6 +3,7 @@ pub(crate) mod casnumber;
 pub(crate) mod cenumber;
 pub(crate) mod classofcompound;
 pub(crate) mod empiricalformula;
+pub(crate) mod entity;
 pub(crate) mod inchi;
 pub(crate) mod inchikey;
 pub(crate) mod linearformula;
