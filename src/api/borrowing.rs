@@ -5,7 +5,8 @@ use wasm_rs_shared_channel::spsc::Sender;
 
 /// Lends the storage `storage_id` to the person `borrower_id`, of email
 /// `borrower_email`, with the `comment`, or returns it when it is borrowed,
-/// then sets or clears its borrowing in `shared_storages`.
+/// then sets or clears its borrowing, and its borrowed flag, in
+/// `shared_storages`.
 pub fn toggle_borrowing(
     storage_id: u64,
     borrower_id: u64,
@@ -41,6 +42,7 @@ pub fn toggle_borrowing(
                 .iter_mut()
                 .find(|storage| storage.storage_id == Some(storage_id))
             {
+                storage.storage_borrowed = storage.borrowing.is_none();
                 storage.borrowing = match storage.borrowing {
                     Some(_) => None,
                     None => Some(Borrowing {

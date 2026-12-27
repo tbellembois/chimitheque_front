@@ -62,6 +62,16 @@ pub fn render_storage_label(app: &mut App, ui: &mut egui::Ui, storage: &Storage)
                         ))
                         .color(Theme::current(ui.ctx()).palette.amber),
                     );
+                } else if storage.storage_borrowed {
+                    // Lent by someone else, who alone sees the borrower.
+                    ui.label(
+                        RichText::new(format!(
+                            "{} {}",
+                            icons::HAND_ARROW_DOWN,
+                            t!("storage_card_borrowed")
+                        ))
+                        .color(hint_color),
+                    );
                 }
             });
 
@@ -258,6 +268,7 @@ pub fn render_storage_label(app: &mut App, ui: &mut egui::Ui, storage: &Storage)
                                     });
                                 }
                             } else if !storage.storage_archive
+                                && !storage.storage_borrowed
                                 && ui
                                     .add(Button::icon_text(
                                         first_char(icons::HAND_ARROW_DOWN),

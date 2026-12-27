@@ -330,22 +330,13 @@ impl CreateStorageForm {
 
         application_state.search_rect = form_rect;
 
-        // Fields shown for the product type, as documented above. The
-        // storages of the storage list come with the product name only, not
-        // its type: a field with a value is shown too, to update or clone it.
+        // Fields shown for the product type, as documented above.
         let product_type = self
             .create_storage_product
             .as_ref()
             .map(|product| &product.product_type);
-        let is_biological = matches!(product_type, Some(ProductType::Bio))
-            || self.create_storage_concentration.abs() > 0.0
-            || !self
-                .create_storage_unit_concentration_widget
-                .selected
-                .is_empty();
-        let is_consumable = matches!(product_type, Some(ProductType::Cons))
-            || self.create_storage_number_of_bag != 0
-            || self.create_storage_number_of_carton != 0;
+        let is_biological = matches!(product_type, Some(ProductType::Bio));
+        let is_consumable = matches!(product_type, Some(ProductType::Cons));
         let is_update = self.update_storage_id.is_some();
 
         let response = ui.vertical(|ui| {
