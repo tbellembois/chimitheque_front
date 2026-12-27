@@ -58,6 +58,9 @@ pub struct StoreLocationState {
     /// Store location to delete, with its name, waiting for the user to
     /// confirm it.
     pub delete_store_location: Option<(u64, String)>,
+    /// Ids of the store locations whose action buttons are shown: hidden by
+    /// default, as each button asks the backend for its permission.
+    pub store_location_actions_shown: Vec<u64>,
 }
 
 /// State for the entity list page.

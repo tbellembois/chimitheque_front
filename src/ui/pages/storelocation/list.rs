@@ -5,6 +5,7 @@ use crate::{
     ui::{
         app::App,
         components::{
+            card::card_toggle,
             listsearch::list_search_bar,
             listtable::{
                 LIST_TABLE_ACTIONS_WIDTH, list_table_header, list_table_rows, sort_header_cell,
@@ -24,6 +25,10 @@ use egui_taffy::{
 };
 use elegance::{Accent, Button, ButtonSize, Modal};
 use rust_i18n::t;
+
+/// The width of the actions column: the toggle button and the 4 action
+/// buttons, wider than the actions of the other lists.
+const STORE_LOCATION_ACTIONS_WIDTH: f32 = LIST_TABLE_ACTIONS_WIDTH + 50.0;
 
 pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
     let hint_color = ui.visuals().weak_text_color.unwrap_or_else(|| {
@@ -77,7 +82,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
             percent(0.25),
             flex(1.0),
             percent(0.2),
-            length(LIST_TABLE_ACTIONS_WIDTH),
+            length(STORE_LOCATION_ACTIONS_WIDTH),
         ];
 
         list_table_header(ui, "storelocations_header", &columns, |tui| {
@@ -157,14 +162,24 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                     }
                 });
 
-                // The actions, each if the connected user may do it: edit,
-                // add a child, show the storages and delete. The backend only
-                // allows deleting a store location without storages nor
-                // children.
+                // The actions, behind a toggle button as in the product and
+                // storage cards, so that their permissions are asked only for
+                // the rows the user opens; each if the connected user may do
+                // it: edit, add a child, show the storages and delete. The
+                // backend only allows deleting a store location without
+                // storages nor children.
                 let store_location_id = store_location.store_location_id;
                 let permissions = app.permissions.clone();
                 tui.ui(|ui| {
                     ui.horizontal(|ui| {
+                        let actions_shown =
+                            &mut app.store_location_state.store_location_actions_shown;
+                        let toggle_id = store_location_id.unwrap_or_default();
+                        card_toggle(ui, actions_shown, toggle_id, false);
+                        if !actions_shown.contains(&toggle_id) {
+                            return;
+                        }
+
                         if app.has_permission(
                             &ProtectedItem::StoreLocations,
                             store_location_id,

@@ -183,7 +183,8 @@ impl CreateStoreLocationForm {
         CreateStoreLocationForm {
             update_store_location_id: None,
             create_store_location_name: String::new(),
-            create_store_location_can_store: false,
+            // Most new store locations, e.g. shelves, store.
+            create_store_location_can_store: true,
             create_store_location_color: None,
             create_store_location_entity_widget: EguiSelect2::new(
                 Arc::new(crate::api::entity::load_suggestions),
