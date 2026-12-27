@@ -10,7 +10,7 @@ use crate::ui::app::App;
 use crate::ui::components::card::{
     card_summary_grid_cell, card_summary_grid_style, card_toggle, field, grid_field, optional_field,
 };
-use crate::ui::state::Page;
+use crate::ui::state::{Action, Page};
 use crate::utils::first_char;
 
 pub fn render_product_label(app: &mut App, ui: &mut egui::Ui, product: Product) {
@@ -103,7 +103,11 @@ pub fn render_product_label(app: &mut App, ui: &mut egui::Ui, product: Product) 
                         ))
                         .clicked()
                     {
-                        todo!()
+                        // Show the storages of the product.
+                        app.search_form.search_offset = 0;
+                        app.search_form.search_product_id = product.product_id;
+                        app.state.action.push_back(Action::GetStorages(false));
+                        app.state.active_page = Page::StorageList;
                     }
 
                     if app.has_permission(
