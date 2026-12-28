@@ -443,7 +443,7 @@ impl SearchForm {
                         // the column width, so the widgets only fill `available_width`.
                         tui(ui, ui.scope_id().with("search_form_grid"))
                             .reserve_available_width()
-                            .style(search_form_grid_style())
+                            .style(search_form_grid_style(SEARCH_FORM_COLUMNS))
                             .show(|tui| {
                                 // part of name
                                 tui.ui(|ui| {
@@ -511,7 +511,7 @@ impl SearchForm {
                             // The advanced search fields, in equal columns.
                             tui(ui, ui.scope_id().with("advanced_search_form_grid"))
                                 .reserve_available_width()
-                                .style(search_form_grid_style())
+                                .style(search_form_grid_style(ADVANCED_SEARCH_FORM_COLUMNS))
                                 .show(|tui| {
                                     // entity
                                     tui.ui(|ui| {
@@ -619,15 +619,20 @@ impl SearchForm {
     }
 }
 
-/// The number of columns of the search form grids.
-const SEARCH_FORM_COLUMNS: usize = 4;
+/// The number of columns of the main search fields grid: its 6 fields in 2
+/// full rows.
+const SEARCH_FORM_COLUMNS: usize = 3;
 
-/// The `egui_taffy` style of the search form grids: equal columns filling
-/// the available width, with cells stretched to the column width.
-fn search_form_grid_style() -> taffy::Style {
+/// The number of columns of the advanced search fields grid: its 7 cells in
+/// 2 rows.
+const ADVANCED_SEARCH_FORM_COLUMNS: usize = 4;
+
+/// The `egui_taffy` style of the search form grids: `columns` equal columns
+/// filling the available width, with cells stretched to the column width.
+fn search_form_grid_style(columns: usize) -> taffy::Style {
     taffy::Style {
         display: taffy::Display::Grid,
-        grid_template_columns: vec![flex(1.0); SEARCH_FORM_COLUMNS],
+        grid_template_columns: vec![flex(1.0); columns],
         gap: taffy::Size {
             width: length(SEARCH_FORM_WIDGET_HORIZONTAL_SPACING),
             height: length(SEARCH_FORM_WIDGET_VERTICAL_SPACING),
