@@ -123,12 +123,14 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
 
         ui.add_space(20.0);
 
+        let loaded = products.len();
         let near_bottom = card_list(ui, "products", products, |ui, product| {
             render_product_label(app, ui, product);
         });
 
         if near_bottom && !app.state.scrollarea_was_near_bottom && count > 0 {
-            app.search_form.search_offset += app.search_form.search_limit;
+            // After the loaded ones, some of which may have left the list.
+            app.search_form.search_offset = loaded;
 
             app.state.action.push_back(Action::GetProducts(true));
         }

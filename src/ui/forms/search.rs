@@ -16,7 +16,7 @@ use std::sync::Arc;
 use crate::{
     api::symbol::format_suggestion,
     config::{
-        APP_CORNER_RADIUS, HEADER_BOTTOM_MARGIN, INPUT_FILLED_STROKE,
+        APP_CORNER_RADIUS, APP_SIDE_MARGIN, HEADER_BOTTOM_MARGIN, INPUT_FILLED_STROKE,
         SEARCH_FORM_WIDGET_HORIZONTAL_SPACING, SEARCH_FORM_WIDGET_VERTICAL_SPACING,
         SEARCH_FORM_WIDTH, SELECT2_BORDER_WHEN_SELECTED_CORNER_RADIUS,
         SELECT2_BORDER_WHEN_SELECTED_MARGIN, SELECT2_BORDER_WHEN_SELECTED_STROKE,
@@ -333,9 +333,11 @@ impl SearchForm {
         let search_form_width = SEARCH_FORM_WIDTH;
         let search_form_widget_vertical_spacing = SEARCH_FORM_WIDGET_VERTICAL_SPACING;
 
-        // Calculate search form outer x margin to center it horizontally.
+        // Calculate search form outer x margin to center it horizontally. In
+        // a window too narrow for it, the form fits the page margins.
         let search_form_outer_x_margin =
-            (application_state.central_panel_rect.width() - (search_form_width)) / 2.0;
+            ((application_state.central_panel_rect.width() - search_form_width) / 2.0)
+                .max(f32::from(APP_SIDE_MARGIN));
 
         // Calculate search form size and position (ie. rect).
         let search_form_top_left = application_state.central_panel_rect.left_bottom()
@@ -454,7 +456,7 @@ impl SearchForm {
                         // the column width, so the widgets only fill `available_width`.
                         tui(ui, ui.scope_id().with("search_form_grid"))
                             .reserve_available_width()
-                            .style(search_form_grid_style(SEARCH_FORM_COLUMNS))
+                            .style(search_form_grid_style())
                             .show(|tui| {
                                 // part of name
                                 tui.ui(|ui| {
@@ -522,7 +524,7 @@ impl SearchForm {
                             // The advanced search fields, in equal columns.
                             tui(ui, ui.scope_id().with("advanced_search_form_grid"))
                                 .reserve_available_width()
-                                .style(search_form_grid_style(ADVANCED_SEARCH_FORM_COLUMNS))
+                                .style(search_form_grid_style())
                                 .show(|tui| {
                                     // entity
                                     tui.ui(|ui| {
@@ -642,20 +644,16 @@ impl SearchForm {
 /// The number of results of a page.
 const SEARCH_DEFAULT_LIMIT: usize = 20;
 
-/// The number of columns of the main search fields grid: its 6 fields in 2
-/// full rows.
+/// The number of columns of the search form grids: the 6 main fields in 2
+/// full rows, lined up with the advanced ones.
 const SEARCH_FORM_COLUMNS: usize = 3;
 
-/// The number of columns of the advanced search fields grid: its 7 cells in
-/// 2 rows.
-const ADVANCED_SEARCH_FORM_COLUMNS: usize = 4;
-
-/// The `egui_taffy` style of the search form grids: `columns` equal columns
-/// filling the available width, with cells stretched to the column width.
-fn search_form_grid_style(columns: usize) -> taffy::Style {
+/// The `egui_taffy` style of the search form grids: equal columns filling
+/// the available width, with cells stretched to the column width.
+fn search_form_grid_style() -> taffy::Style {
     taffy::Style {
         display: taffy::Display::Grid,
-        grid_template_columns: vec![flex(1.0); columns],
+        grid_template_columns: vec![flex(1.0); SEARCH_FORM_COLUMNS],
         gap: taffy::Size {
             width: length(SEARCH_FORM_WIDGET_HORIZONTAL_SPACING),
             height: length(SEARCH_FORM_WIDGET_VERTICAL_SPACING),
