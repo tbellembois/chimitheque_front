@@ -10,6 +10,12 @@ watch = ["index.html", "src", "../src", "../locales", "../Cargo.toml"]
 # The backend API is served from /, next to the page. Trunk can not proxy / itself,
 # so each top level route of the backend used by the frontend is listed here.
 [[proxy]]
+backend = "http://127.0.0.1:8083/bookmarks"
+
+[[proxy]]
+backend = "http://127.0.0.1:8083/borrows"
+
+[[proxy]]
 backend = "http://127.0.0.1:8083/connecteduser"
 
 [[proxy]]
@@ -26,6 +32,9 @@ backend = "http://127.0.0.1:8083/people"
 
 [[proxy]]
 backend = "http://127.0.0.1:8083/products"
+
+[[proxy]]
+backend = "http://127.0.0.1:8083/stocks"
 
 [[proxy]]
 backend = "http://127.0.0.1:8083/storages"
