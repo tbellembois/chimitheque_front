@@ -9,7 +9,7 @@ use egui_taffy::{
     },
     tui,
 };
-use elegance::{Accent, Button, ButtonSize, SegmentedControl, SegmentedSize};
+use elegance::{Accent, Button, ButtonSize, CollapsingSection, SegmentedControl, SegmentedSize};
 use rust_i18n::t;
 use std::sync::Arc;
 
@@ -518,83 +518,90 @@ impl SearchForm {
 
                         ui.add_space(search_form_widget_vertical_spacing);
 
-                        ui.collapsing(t!("advanced_search"), |ui| {
-                            ui.add_space(search_form_widget_vertical_spacing);
+                        // Not egui's collapsing header: its opening animation
+                        // changes the height of the grid every frame, which
+                        // makes egui_taffy discard each of these frames.
+                        CollapsingSection::new("advanced_search", t!("advanced_search")).show(
+                            ui,
+                            |ui| {
+                                ui.add_space(search_form_widget_vertical_spacing);
 
-                            // The advanced search fields, in equal columns.
-                            tui(ui, ui.scope_id().with("advanced_search_form_grid"))
-                                .reserve_available_width()
-                                .style(search_form_grid_style())
-                                .show(|tui| {
-                                    // entity
-                                    tui.ui(|ui| {
-                                        self.search_entity_widget.configuration.min_size =
-                                            egui::vec2(ui.available_width(), 0.0);
-                                        self.search_entity_widget.ui(ui);
-                                    });
+                                // The advanced search fields, in equal columns.
+                                tui(ui, ui.scope_id().with("advanced_search_form_grid"))
+                                    .reserve_available_width()
+                                    .style(search_form_grid_style())
+                                    .show(|tui| {
+                                        // entity
+                                        tui.ui(|ui| {
+                                            self.search_entity_widget.configuration.min_size =
+                                                egui::vec2(ui.available_width(), 0.0);
+                                            self.search_entity_widget.ui(ui);
+                                        });
 
-                                    // store location
-                                    tui.ui(|ui| {
-                                        self.search_store_location_widget.configuration.min_size =
-                                            egui::vec2(ui.available_width(), 0.0);
-                                        self.search_store_location_widget.ui(ui);
-                                    });
+                                        // store location
+                                        tui.ui(|ui| {
+                                            self.search_store_location_widget
+                                                .configuration
+                                                .min_size = egui::vec2(ui.available_width(), 0.0);
+                                            self.search_store_location_widget.ui(ui);
+                                        });
 
-                                    // signal word
-                                    tui.ui(|ui| {
-                                        self.search_signal_word_widget.configuration.min_size =
-                                            egui::vec2(ui.available_width(), 0.0);
-                                        self.search_signal_word_widget.ui(ui);
-                                    });
+                                        // signal word
+                                        tui.ui(|ui| {
+                                            self.search_signal_word_widget.configuration.min_size =
+                                                egui::vec2(ui.available_width(), 0.0);
+                                            self.search_signal_word_widget.ui(ui);
+                                        });
 
-                                    // symbol
-                                    tui.ui(|ui| {
-                                        self.search_symbol_widget.configuration.min_size =
-                                            egui::vec2(ui.available_width(), 0.0);
-                                        self.search_symbol_widget.ui(ui);
-                                    });
+                                        // symbol
+                                        tui.ui(|ui| {
+                                            self.search_symbol_widget.configuration.min_size =
+                                                egui::vec2(ui.available_width(), 0.0);
+                                            self.search_symbol_widget.ui(ui);
+                                        });
 
-                                    // hazard statement
-                                    tui.ui(|ui| {
-                                        self.search_hazard_statement_widget
-                                            .configuration
-                                            .min_size = egui::vec2(ui.available_width(), 0.0);
-                                        self.search_hazard_statement_widget.ui(ui);
-                                    });
+                                        // hazard statement
+                                        tui.ui(|ui| {
+                                            self.search_hazard_statement_widget
+                                                .configuration
+                                                .min_size = egui::vec2(ui.available_width(), 0.0);
+                                            self.search_hazard_statement_widget.ui(ui);
+                                        });
 
-                                    // precautionary statement
-                                    tui.ui(|ui| {
-                                        self.search_precautionary_statement_widget
-                                            .configuration
-                                            .min_size = egui::vec2(ui.available_width(), 0.0);
-                                        self.search_precautionary_statement_widget.ui(ui);
-                                    });
+                                        // precautionary statement
+                                        tui.ui(|ui| {
+                                            self.search_precautionary_statement_widget
+                                                .configuration
+                                                .min_size = egui::vec2(ui.available_width(), 0.0);
+                                            self.search_precautionary_statement_widget.ui(ui);
+                                        });
 
-                                    // cmr, borrowed and to destroy, in one cell.
-                                    tui.ui(|ui| {
-                                        ui.horizontal_wrapped(|ui| {
-                                            for (checked, label) in [
-                                                (
-                                                    &mut self.search_product_cmr,
-                                                    t!("search_form_product_cmr"),
-                                                ),
-                                                (
-                                                    &mut self.search_product_borrowed,
-                                                    t!("search_form_product_borrowed"),
-                                                ),
-                                                (
-                                                    &mut self.search_product_to_destroy,
-                                                    t!("search_form_product_to_destroy"),
-                                                ),
-                                            ] {
-                                                filled_frame(ui, *checked, |ui| {
-                                                    ui.add(egui::Checkbox::new(checked, label));
-                                                });
-                                            }
+                                        // cmr, borrowed and to destroy, in one cell.
+                                        tui.ui(|ui| {
+                                            ui.horizontal_wrapped(|ui| {
+                                                for (checked, label) in [
+                                                    (
+                                                        &mut self.search_product_cmr,
+                                                        t!("search_form_product_cmr"),
+                                                    ),
+                                                    (
+                                                        &mut self.search_product_borrowed,
+                                                        t!("search_form_product_borrowed"),
+                                                    ),
+                                                    (
+                                                        &mut self.search_product_to_destroy,
+                                                        t!("search_form_product_to_destroy"),
+                                                    ),
+                                                ] {
+                                                    filled_frame(ui, *checked, |ui| {
+                                                        ui.add(egui::Checkbox::new(checked, label));
+                                                    });
+                                                }
+                                            });
                                         });
                                     });
-                                });
-                        });
+                            },
+                        );
                     });
                     form_bottom = Some(card.response.rect.bottom());
                 }
