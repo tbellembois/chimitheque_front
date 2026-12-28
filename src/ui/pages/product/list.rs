@@ -99,7 +99,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
 
         let showing = t!(
             "search_results_showing",
-            showing = app.search_form.search_limit + app.search_form.search_offset,
+            showing = products.len(),
             total = count,
         );
         if order_bar(

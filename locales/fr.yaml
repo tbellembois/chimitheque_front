@@ -135,7 +135,7 @@ select2_hint_supplier_ref: "référence(s) fournisseur"
 select2_hint_physical_state: "état physique"
 select2_hint_class_of_compound: "famille(s) chimique(s)"
 
-search_results_showing: "affichage de {} sur {} résultats"
+search_results_showing: "affichage de %{showing} sur %{total} résultats"
 
 product_label_storages: "stockages"
 product_label_action_storages: "stockages"
