@@ -46,3 +46,14 @@ pub fn html_color_to_egui(hex: &str) -> Option<Color32> {
 pub fn first_char(icon: &str) -> char {
     icon.chars().next().unwrap_or_default()
 }
+
+/// The color of the hints of `ui`, e.g. the counts after a name: its weak
+/// text color.
+#[must_use]
+pub fn hint_color(ui: &egui::Ui) -> Color32 {
+    ui.visuals().weak_text_color.unwrap_or_else(|| {
+        ui.visuals()
+            .text_color()
+            .gamma_multiply(ui.visuals().weak_text_alpha)
+    })
+}

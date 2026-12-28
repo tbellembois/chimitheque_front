@@ -15,7 +15,7 @@ use crate::{
         },
         state::{Action, Page},
     },
-    utils::first_char,
+    utils::{first_char, hint_color},
 };
 use egui::RichText;
 use egui_phosphor::regular as icons;
@@ -27,10 +27,7 @@ use elegance::{Accent, Button, ButtonSize};
 use rust_i18n::t;
 
 pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-    let hint_color = ui.visuals().weak_text_color.unwrap_or_else(|| {
-        let text_color = ui.visuals().text_color();
-        text_color.gamma_multiply(ui.visuals().weak_text_alpha)
-    });
+    let hint_color = hint_color(ui);
 
     toolbar(ui, "entities_toolbar", |tui| {
         if app.has_permission(

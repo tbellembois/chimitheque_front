@@ -31,7 +31,7 @@ pub static APP_FONT_SIZE: OnceLock<f32> = OnceLock::new();
 pub const INFO_COLOR: egui::Color32 = egui::Color32::from_rgb(60, 180, 95);
 pub const ERROR_COLOR: egui::Color32 = egui::Color32::from_rgb(220, 70, 70);
 
-pub const APP_TOP_MARGIN: i8 = 20;
+pub const APP_TOP_MARGIN: i8 = 10;
 pub const APP_BOTTOM_MARGIN: i8 = 10;
 pub const APP_SIDE_MARGIN: i8 = 50;
 

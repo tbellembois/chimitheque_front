@@ -149,23 +149,26 @@ impl App {
 
         // Initialize textures.
         let mut textures = HashMap::new();
+        // The simple logo, drawn black with white highlights, as a mask: its
+        // black parts are opaque and its highlights transparent, so that it
+        // is drawn tinted with a color of the theme, visible on all of them.
         textures.insert(
-            "chimitheque_logo_light".to_string(),
-            load_svg_texture(
-                &cc.egui_ctx,
-                "chimitheque_logo_light",
-                include_bytes!("../assets/chimitheque_logo_light.svg"),
-            )
-            .unwrap(),
-        );
-        textures.insert(
-            "chimitheque_logo_dark".to_string(),
-            load_svg_texture(
-                &cc.egui_ctx,
-                "chimitheque_logo_dark",
-                include_bytes!("../assets/chimitheque_logo_dark.svg"),
-            )
-            .unwrap(),
+            "chimitheque_logo_simple".to_string(),
+            render_svg(include_bytes!("../assets/chimitheque_logo_simple.svg"))
+                .map(|mut image| {
+                    for pixel in image.pixels_mut() {
+                        // Premultiplied: the alpha of a black pixel, minus
+                        // its lightness.
+                        let alpha = pixel.a().saturating_sub(pixel.g());
+                        *pixel = egui::Color32::from_white_alpha(alpha);
+                    }
+                    cc.egui_ctx.load_texture(
+                        "chimitheque_logo_simple",
+                        image,
+                        egui::TextureOptions::LINEAR,
+                    )
+                })
+                .unwrap(),
         );
         textures.insert(
             "flag_fr".to_string(),
@@ -1120,6 +1123,11 @@ fn load_svg_texture(
     name: &str,
     svg_bytes: &[u8],
 ) -> Result<egui::TextureHandle, Box<dyn Error>> {
+    Ok(ctx.load_texture(name, render_svg(svg_bytes)?, egui::TextureOptions::LINEAR))
+}
+
+/// Renders the SVG `svg_bytes` at its own size.
+fn render_svg(svg_bytes: &[u8]) -> Result<egui::ColorImage, Box<dyn Error>> {
     use resvg::tiny_skia;
     use usvg;
 
@@ -1130,10 +1138,8 @@ fn load_svg_texture(
 
     resvg::render(&tree, tiny_skia::Transform::default(), &mut pixmap.as_mut());
 
-    let image = egui::ColorImage::from_rgba_unmultiplied(
+    Ok(egui::ColorImage::from_rgba_unmultiplied(
         [size.width() as usize, size.height() as usize],
         pixmap.data(),
-    );
-
-    Ok(ctx.load_texture(name, image, egui::TextureOptions::LINEAR))
+    ))
 }

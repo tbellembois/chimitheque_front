@@ -135,12 +135,13 @@ pub fn field(ui: &mut egui::Ui, name: &str, value: impl Into<WidgetText>) {
     });
 }
 
-/// Shows a card field on a single line, sized to its content: a wrapped
-/// field takes the width the grid gives it, and squeezes its value there.
+/// Shows a card field on a single line, in the width the grid gives it: a
+/// value too long for it is truncated, and shown whole on hover, so that it
+/// does not overlap the next field.
 pub fn grid_field(ui: &mut egui::Ui, name: &str, value: impl Into<WidgetText>) {
     ui.horizontal(|ui| {
         ui.label(RichText::new(name).italics());
-        ui.label(value);
+        ui.add(egui::Label::new(value).truncate());
     });
 }
 

@@ -9,8 +9,11 @@ use crate::{
 };
 use egui::{Margin, Rect, RichText, TextBuffer};
 use egui_phosphor::regular as icons;
-use elegance::{Button, Card, Popover, PopoverSide, TabBar, Theme, ThemeSwitcher};
+use elegance::{Button, ButtonSize, Popover, PopoverSide, TabBar, Theme, ThemeSwitcher};
 use rust_i18n::t;
+
+/// The height of the logo, left of the menu.
+const LOGO_HEIGHT: f32 = 50.0;
 
 pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
     // ui.label(format!(
@@ -44,31 +47,37 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         .show_separator_line(false)
         .show(ui, |ui| {
             ui.horizontal(|ui| {
-                // Switch locale.
-                Card::new().heading(t!("locale")).show(ui, |ui| {
-                    // Switch locale.
-                    if ui.add(Button::new("Fr")).clicked() {
-                        rust_i18n::set_locale("fr-FR");
-                    }
-                    if ui.add(Button::new("En")).clicked() {
-                        rust_i18n::set_locale("en-GB");
-                    }
-                });
+                // The locale, the interface size and the theme, on one line,
+                // each named by its icon and its tooltip.
+                ui.label(icons::TRANSLATE).on_hover_text(t!("locale"));
+                if ui.add(Button::new("Fr").size(ButtonSize::Medium)).clicked() {
+                    rust_i18n::set_locale("fr-FR");
+                }
+                if ui.add(Button::new("En").size(ButtonSize::Medium)).clicked() {
+                    rust_i18n::set_locale("en-GB");
+                }
 
-                // Interface size.
-                Card::new().heading(t!("interface_size")).show(ui, |ui| {
-                    if ui.add(Button::new(icons::MINUS)).clicked() {
-                        app.state.zoom_factor -= 0.1;
-                    }
-                    if ui.add(Button::new(icons::PLUS)).clicked() {
-                        app.state.zoom_factor += 0.1;
-                    }
-                });
+                ui.separator();
 
-                Card::new().heading(t!("theme")).show(ui, |ui| {
-                    // Theme switch.
-                    ui.add(ThemeSwitcher::new(&mut app.state.active_theme));
-                });
+                if ui
+                    .add(Button::new(icons::MAGNIFYING_GLASS_MINUS).size(ButtonSize::Medium))
+                    .on_hover_text(t!("interface_size"))
+                    .clicked()
+                {
+                    app.state.zoom_factor -= 0.1;
+                }
+                if ui
+                    .add(Button::new(icons::MAGNIFYING_GLASS_PLUS).size(ButtonSize::Medium))
+                    .on_hover_text(t!("interface_size"))
+                    .clicked()
+                {
+                    app.state.zoom_factor += 0.1;
+                }
+
+                ui.separator();
+
+                ui.label(icons::PALETTE).on_hover_text(t!("theme"));
+                ui.add(ThemeSwitcher::new(&mut app.state.active_theme));
 
                 // User info and version info.
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -105,23 +114,22 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
                 });
             });
 
-            ui.add_space(20.0);
+            ui.add_space(10.0);
 
             // Render logo and menu.
             ui.horizontal(|ui| {
-                // Logo.
-                ui.add(egui::Label::new(
-                    RichText::new(icons::COPYRIGHT)
-                        .color(app.state.active_theme.theme().palette.focus)
-                        .size(26.0)
-                        .strong(),
-                ));
-                ui.add(egui::Label::new(
-                    egui::RichText::new("Chimithèque")
-                        .color(app.state.active_theme.theme().palette.focus)
-                        .size(22.0)
-                        .strong(),
-                ));
+                // Logo, in the focus color of the theme, named in its tooltip.
+                if let Some(logo) = app.textures.get("chimitheque_logo_simple") {
+                    ui.add(
+                        egui::Image::new(logo)
+                            .fit_to_exact_size(egui::vec2(
+                                LOGO_HEIGHT * logo.aspect_ratio(),
+                                LOGO_HEIGHT,
+                            ))
+                            .tint(app.state.active_theme.theme().palette.focus),
+                    )
+                    .on_hover_text(t!("logo_tooltip"));
+                }
 
                 ui.add_space(40.0);
 

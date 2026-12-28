@@ -10,7 +10,7 @@ use crate::ui::components::card::{
     card_summary_grid_cell, card_summary_grid_style, card_toggle, grid_field,
 };
 use crate::ui::state::{Action, Page};
-use crate::utils::first_char;
+use crate::utils::{first_char, hint_color};
 
 pub fn render_storage_label(app: &mut App, ui: &mut egui::Ui, storage: &Storage) {
     let storage_id = storage.storage_id.unwrap_or_default();
@@ -18,10 +18,7 @@ pub fn render_storage_label(app: &mut App, ui: &mut egui::Ui, storage: &Storage)
     // A history row, an earlier version of a storage, can not be changed.
     let is_history = storage.storage.is_some();
 
-    let hint_color = ui.visuals().weak_text_color.unwrap_or_else(|| {
-        let text_color = ui.visuals().text_color();
-        text_color.gamma_multiply(ui.visuals().weak_text_alpha)
-    });
+    let hint_color = hint_color(ui);
 
     Card::new().show(ui, |ui| {
         ui.vertical(|ui| {
