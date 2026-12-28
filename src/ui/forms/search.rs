@@ -407,7 +407,13 @@ impl SearchForm {
                                         application_state
                                             .action
                                             .push_back(Action::GetProducts(false));
-                                        application_state.active_page = Page::ProductList;
+                                        // A search from the bookmarks stays among them.
+                                        if !matches!(
+                                            application_state.active_page,
+                                            Page::BookmarkList
+                                        ) {
+                                            application_state.active_page = Page::ProductList;
+                                        }
                                     }
 
                                     if ui

@@ -8,6 +8,8 @@ use elegance::BuiltInTheme;
 pub enum Page {
     #[default]
     ProductList,
+    /// The products bookmarked by the connected user.
+    BookmarkList,
     ProductCreate,
     ProductUpdate,
     StorageList,
@@ -108,6 +110,7 @@ impl Page {
     #[must_use]
     pub fn tab(&self) -> usize {
         match self {
+            Page::BookmarkList => 0,
             Page::ProductList | Page::ProductCreate | Page::ProductUpdate => 1,
             Page::StorageList | Page::StorageCreate => 2,
             Page::Pubchem => 3,

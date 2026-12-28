@@ -391,6 +391,7 @@ impl App {
                 .and_then(|s| s.id),
             symbols: (!symbols.is_empty()).then_some(symbols),
             tags: (!tags.is_empty()).then_some(tags),
+            bookmark: matches!(self.state.active_page, Page::BookmarkList),
             ..Default::default()
         };
 
@@ -883,6 +884,7 @@ impl eframe::App for App {
                     toggle_bookmark(
                         product_id,
                         Arc::clone(&self.product_state.products),
+                        matches!(self.state.active_page, Page::BookmarkList),
                         self.sender(),
                     );
                 }

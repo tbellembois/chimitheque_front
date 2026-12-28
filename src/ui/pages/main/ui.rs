@@ -168,7 +168,10 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
                 if app.state.active_tab != app.state.previous_tab {
                     match app.state.active_tab {
                         0 => {
-                            todo!()
+                            app.search_form.is_expanded = false;
+                            app.search_form.reset_pagination();
+                            app.state.action.push_back(Action::GetProducts(false));
+                            app.state.active_page = Page::BookmarkList;
                         }
                         1 => {
                             app.search_form.is_expanded = false;
@@ -261,7 +264,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
                 }),
         )
         .show(ui, |ui| match app.state.active_page {
-            Page::ProductList => {
+            Page::ProductList | Page::BookmarkList => {
                 let state = &mut app.state;
                 app.search_form.render(ui, state);
 
