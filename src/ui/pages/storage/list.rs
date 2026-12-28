@@ -10,9 +10,9 @@ use crate::{
         components::{
             card::card_list,
             confirmdelete::confirm_delete,
-            orderbar::order_bar,
+            orderbar::{group_spacer, order_bar},
             storagelabel::render_storage_label,
-            toolbar::{toolbar, toolbar_spacer},
+            toolbar::toolbar,
         },
         state::Action,
     },
@@ -23,26 +23,11 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
     if let Ok(maybe_storages_and_count) = app.get_storages_and_count()
         && let Some((storages, count)) = maybe_storages_and_count
     {
-        toolbar(ui, "storages_toolbar", |tui| {
-            if !app.search_form.is_expanded
-                && tui.ui(|ui| {
-                    ui.add(
-                        Button::icon_text(
-                            first_char(icons::ARROWS_OUT),
-                            t!("search_form_expand").to_string(),
-                        )
-                        .accent(Accent::Green)
-                        .size(ButtonSize::Large),
-                    )
-                    .clicked()
-                })
-            {
-                app.search_form.is_expanded = true;
-            }
-
-            // Back to the storages of the search form from a storage history.
-            if app.storage_state.history_storage_id.is_some()
-                && tui.ui(|ui| {
+        // The toolbar only holds the button that leaves a storage history.
+        if app.storage_state.history_storage_id.is_some() {
+            toolbar(ui, "storages_toolbar", |tui| {
+                // Back to the storages of the search form from a storage history.
+                if tui.ui(|ui| {
                     ui.add(
                         Button::icon_text(
                             first_char(icons::ARROW_U_UP_LEFT),
@@ -52,55 +37,29 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                         .size(ButtonSize::Large),
                     )
                     .clicked()
-                })
-            {
-                app.storage_state.history_storage_id = None;
-                app.search_form.search_offset = 0;
-                app.state.action.push_back(Action::GetStorages(false));
-            }
+                }) {
+                    app.storage_state.history_storage_id = None;
+                    app.search_form.search_offset = 0;
+                    app.state.action.push_back(Action::GetStorages(false));
+                }
+            });
 
-            toolbar_spacer(tui);
-
-            if tui.ui(|ui| {
-                ui.add(
-                    Button::icon_text(first_char(icons::EXPORT), t!("export").to_string())
-                        .size(ButtonSize::Medium),
-                )
-                .clicked()
-            }) {
-                app.state.action.push_back(Action::ExportStorages);
-            }
-
-            let archives_label = if app.storage_state.storages_show_archives {
-                t!("storages_hide_archives")
-            } else {
-                t!("storages_show_archives")
-            };
-            if tui.ui(|ui| {
-                ui.add(Button::icon_text(
-                    first_char(icons::ARCHIVE),
-                    archives_label.to_string(),
-                ))
-                .clicked()
-            }) {
-                app.state.action.push_back(Action::GetStorages(false));
-                app.storage_state.storages_show_archives =
-                    !app.storage_state.storages_show_archives;
-            }
-        });
-
-        ui.add_space(20.0);
+            ui.add_space(20.0);
+        }
 
         let showing = t!(
             "search_results_showing",
             showing = storages.len(),
             total = count,
         );
+        // Copied, as the buttons of the bar need the whole app.
+        let mut order_by = app.storage_state.storages_order_by.clone();
+        let mut order = app.storage_state.storages_order.clone();
         if order_bar(
             ui,
             "storages_order_bar",
             &showing,
-            &mut app.storage_state.storages_order_by,
+            &mut order_by,
             &[
                 (StoragesOrderBy::Product, t!("storage_card_product")),
                 (
@@ -116,8 +75,76 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                     t!("storage_card_modification_date"),
                 ),
             ],
-            &mut app.storage_state.storages_order,
+            &mut order,
+            |tui| {
+                if tui.ui(|ui| {
+                    ui.add(
+                        Button::icon_text(first_char(icons::EXPORT), t!("export").to_string())
+                            .size(ButtonSize::Medium),
+                    )
+                    .clicked()
+                }) {
+                    app.state.action.push_back(Action::ExportStorages);
+                }
+
+                let archives_label = if app.storage_state.storages_show_archives {
+                    t!("storages_hide_archives")
+                } else {
+                    t!("storages_show_archives")
+                };
+                if tui.ui(|ui| {
+                    ui.add(Button::icon_text(
+                        first_char(icons::ARCHIVE),
+                        archives_label.to_string(),
+                    ))
+                    .clicked()
+                }) {
+                    app.state.action.push_back(Action::GetStorages(false));
+                    app.storage_state.storages_show_archives =
+                        !app.storage_state.storages_show_archives;
+                }
+
+                // The search form buttons, apart from the list buttons.
+                if !app.search_form.is_expanded {
+                    group_spacer(tui);
+                }
+
+                if !app.search_form.is_expanded
+                    && tui.ui(|ui| {
+                        ui.add(
+                            Button::icon(
+                                first_char(icons::ARROWS_OUT),
+                                t!("search_form_expand").to_string(),
+                            )
+                            .accent(Accent::Green)
+                            .size(ButtonSize::Medium),
+                        )
+                        .clicked()
+                    })
+                {
+                    app.search_form.is_expanded = true;
+                }
+
+                if !app.search_form.is_expanded
+                    && tui.ui(|ui| {
+                        ui.add(
+                            Button::icon(
+                                first_char(icons::ERASER),
+                                t!("search_form_action_reset_filter").to_string(),
+                            )
+                            .accent(Accent::Green)
+                            .size(ButtonSize::Medium),
+                        )
+                        .clicked()
+                    })
+                {
+                    app.search_form.reset_filters();
+                    app.state.action.push_back(Action::GetStorages(false));
+                }
+            },
         ) {
+            app.storage_state.storages_order_by = order_by;
+            app.storage_state.storages_order = order;
             app.state.action.push_back(Action::GetStorages(false));
         }
 

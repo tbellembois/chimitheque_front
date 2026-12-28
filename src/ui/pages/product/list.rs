@@ -9,9 +9,8 @@ use crate::{
         app::App,
         components::{
             card::card_list,
-            orderbar::order_bar,
+            orderbar::{group_spacer, order_bar},
             productlabel::render_product_label,
-            toolbar::{toolbar, toolbar_spacer},
         },
         state::{Action, Page},
     },
@@ -22,71 +21,19 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
     if let Ok(maybe_products_and_count) = app.get_products_and_count()
         && let Some((products, count)) = maybe_products_and_count
     {
-        toolbar(ui, "products_toolbar", |tui| {
-            if !app.search_form.is_expanded
-                && tui.ui(|ui| {
-                    ui.add(
-                        Button::icon_text(
-                            first_char(icons::ARROWS_OUT),
-                            t!("search_form_expand").to_string(),
-                        )
-                        .accent(Accent::Green)
-                        .size(ButtonSize::Large),
-                    )
-                    .clicked()
-                })
-            {
-                app.search_form.is_expanded = true;
-            }
-
-            toolbar_spacer(tui);
-
-            if tui.ui(|ui| {
-                ui.add(
-                    Button::icon_text(first_char(icons::EXPORT), t!("export").to_string())
-                        .size(ButtonSize::Medium),
-                )
-                .clicked()
-            }) {
-                app.state.action.push_back(Action::ExportProducts);
-            }
-
-            if app.has_permission(
-                &chimitheque_types::permission::ProtectedItem::Products,
-                None,
-                &ehttp::Method::POST,
-                &app.permissions.clone(),
-            ) && tui.ui(|ui| {
-                ui.add(
-                    Button::icon_text(
-                        first_char(icons::MAGIC_WAND),
-                        t!("product_create").to_string(),
-                    )
-                    .size(ButtonSize::Medium),
-                )
-                .clicked()
-            }) {
-                // The form holds a product to update: start a new one.
-                if app.create_product_form.update_product_id.is_some() {
-                    app.create_product_form.reset_form();
-                    app.create_product_form.update_product_id = None;
-                }
-                app.state.active_page = Page::ProductCreate;
-            }
-        });
-
-        ui.add_space(20.0);
-
         let showing = t!(
             "search_results_showing",
             showing = products.len(),
             total = count,
         );
+        // Copied, as the buttons of the bar need the whole app.
+        let mut order_by = app.product_state.products_order_by.clone();
+        let mut order = app.product_state.products_order.clone();
         if order_bar(
             ui,
             "products_order_bar",
             &showing,
-            &mut app.product_state.products_order_by,
+            &mut order_by,
             &[
                 (ProductsOrderBy::Name, t!("product_card_name")),
                 (ProductsOrderBy::CasNumber, t!("product_card_cas_number")),
@@ -95,8 +42,82 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                     t!("product_card_empirical_formula"),
                 ),
             ],
-            &mut app.product_state.products_order,
+            &mut order,
+            |tui| {
+                if tui.ui(|ui| {
+                    ui.add(
+                        Button::icon_text(first_char(icons::EXPORT), t!("export").to_string())
+                            .size(ButtonSize::Medium),
+                    )
+                    .clicked()
+                }) {
+                    app.state.action.push_back(Action::ExportProducts);
+                }
+
+                if app.has_permission(
+                    &chimitheque_types::permission::ProtectedItem::Products,
+                    None,
+                    &ehttp::Method::POST,
+                    &app.permissions.clone(),
+                ) && tui.ui(|ui| {
+                    ui.add(
+                        Button::icon_text(
+                            first_char(icons::MAGIC_WAND),
+                            t!("product_create").to_string(),
+                        )
+                        .size(ButtonSize::Medium),
+                    )
+                    .clicked()
+                }) {
+                    // The form holds a product to update: start a new one.
+                    if app.create_product_form.update_product_id.is_some() {
+                        app.create_product_form.reset_form();
+                        app.create_product_form.update_product_id = None;
+                    }
+                    app.state.active_page = Page::ProductCreate;
+                }
+
+                // The search form buttons, apart from the list buttons.
+                if !app.search_form.is_expanded {
+                    group_spacer(tui);
+                }
+
+                if !app.search_form.is_expanded
+                    && tui.ui(|ui| {
+                        ui.add(
+                            Button::icon(
+                                first_char(icons::ARROWS_OUT),
+                                t!("search_form_expand").to_string(),
+                            )
+                            .accent(Accent::Green)
+                            .size(ButtonSize::Medium),
+                        )
+                        .clicked()
+                    })
+                {
+                    app.search_form.is_expanded = true;
+                }
+
+                if !app.search_form.is_expanded
+                    && tui.ui(|ui| {
+                        ui.add(
+                            Button::icon(
+                                first_char(icons::ERASER),
+                                t!("search_form_action_reset_filter").to_string(),
+                            )
+                            .accent(Accent::Green)
+                            .size(ButtonSize::Medium),
+                        )
+                        .clicked()
+                    })
+                {
+                    app.search_form.reset_filters();
+                    app.state.action.push_back(Action::GetProducts(false));
+                }
+            },
         ) {
+            app.product_state.products_order_by = order_by;
+            app.product_state.products_order = order;
             app.state.action.push_back(Action::GetProducts(false));
         }
 

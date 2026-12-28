@@ -16,10 +16,10 @@ use std::sync::Arc;
 use crate::{
     api::symbol::format_suggestion,
     config::{
-        APP_CORNER_RADIUS, INPUT_FILLED_STROKE, SEARCH_FORM_WIDGET_HORIZONTAL_SPACING,
-        SEARCH_FORM_WIDGET_VERTICAL_SPACING, SEARCH_FORM_WIDTH,
-        SELECT2_BORDER_WHEN_SELECTED_CORNER_RADIUS, SELECT2_BORDER_WHEN_SELECTED_MARGIN,
-        SELECT2_BORDER_WHEN_SELECTED_STROKE,
+        APP_CORNER_RADIUS, HEADER_BOTTOM_MARGIN, INPUT_FILLED_STROKE,
+        SEARCH_FORM_WIDGET_HORIZONTAL_SPACING, SEARCH_FORM_WIDGET_VERTICAL_SPACING,
+        SEARCH_FORM_WIDTH, SELECT2_BORDER_WHEN_SELECTED_CORNER_RADIUS,
+        SELECT2_BORDER_WHEN_SELECTED_MARGIN, SELECT2_BORDER_WHEN_SELECTED_STROKE,
     },
     types::ProductType,
     ui::components::card::list_card,
@@ -96,6 +96,12 @@ impl SearchForm {
         self.search_precautionary_statement_widget.selected_layout = layout.clone();
         self.search_symbol_widget.selected_layout = layout.clone();
         self.search_tag_widget.selected_layout = layout;
+    }
+
+    /// Shows the first page of results, of the default size.
+    pub fn reset_pagination(&mut self) {
+        self.search_offset = 0;
+        self.search_limit = SEARCH_DEFAULT_LIMIT;
     }
 
     /// Clears all the search filters, and shows the results from the first one.
@@ -306,7 +312,7 @@ impl SearchForm {
 
             is_expanded: false,
             search_offset: 0,
-            search_limit: 20,
+            search_limit: SEARCH_DEFAULT_LIMIT,
             search_part_of_name: String::default(),
             search_barecode: String::default(),
             search_text_last_edit: None,
@@ -348,11 +354,14 @@ impl SearchForm {
         let mut filters_reset = false;
         let mut text_edited = false;
 
+        // The bottom of the form, when it is expanded.
+        let mut form_bottom = None;
+
         let response = ui.vertical(|ui| {
             ui.scope_builder(egui::UiBuilder::new().max_rect(search_form_rec), |ui| {
                 if self.is_expanded {
                     // Compact, like the cards of the lists.
-                    list_card(ui).show(ui, |ui| {
+                    let card = list_card(ui).show(ui, |ui| {
                         // The product type, and the buttons of the form.
                         ui.horizontal(|ui| {
                             // The selected segment is the index of the
@@ -401,34 +410,30 @@ impl SearchForm {
                                         application_state.active_page = Page::ProductList;
                                     }
 
-                                    let reset_label = t!("search_form_action_reset_filter");
                                     if ui
                                         .add(
                                             Button::icon(
                                                 first_char(icons::ERASER),
-                                                reset_label.to_string(),
+                                                t!("search_form_action_reset_filter").to_string(),
                                             )
                                             .accent(Accent::Green)
                                             .size(ButtonSize::Medium),
                                         )
-                                        .on_hover_text(reset_label)
                                         .clicked()
                                     {
                                         self.reset_filters();
                                         filters_reset = true;
                                     }
 
-                                    let shrink_label = t!("search_form_shrink");
                                     if ui
                                         .add(
                                             Button::icon(
                                                 first_char(icons::ARROWS_IN),
-                                                shrink_label.to_string(),
+                                                t!("search_form_shrink").to_string(),
                                             )
                                             .accent(Accent::Green)
                                             .size(ButtonSize::Medium),
                                         )
-                                        .on_hover_text(shrink_label)
                                         .clicked()
                                     {
                                         self.is_expanded = false;
@@ -583,9 +588,18 @@ impl SearchForm {
                                 });
                         });
                     });
+                    form_bottom = Some(card.response.rect.bottom());
                 }
             });
         });
+
+        // The same margin under the expanded form as above it.
+        if let Some(form_bottom) = form_bottom {
+            let margin = form_bottom + f32::from(HEADER_BOTTOM_MARGIN) - ui.cursor().top();
+            if margin > 0.0 {
+                ui.add_space(margin);
+            }
+        }
 
         let now = ui.input(|input| input.time);
         if text_edited {
@@ -618,6 +632,9 @@ impl SearchForm {
         response.response
     }
 }
+
+/// The number of results of a page.
+const SEARCH_DEFAULT_LIMIT: usize = 20;
 
 /// The number of columns of the main search fields grid: its 6 fields in 2
 /// full rows.

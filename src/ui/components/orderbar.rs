@@ -9,7 +9,7 @@ use egui_taffy::{
     taffy::{self, prelude::length},
     tui,
 };
-use elegance::TabBar;
+use elegance::{ButtonSize, Select};
 use rust_i18n::t;
 
 use crate::types::GenericOrder;
@@ -18,8 +18,9 @@ use crate::types::GenericOrder;
 const ORDER_BAR_GROUP_GAP: f32 = 20.0;
 
 /// Shows the order bar `id_salt`: the `order_by_options` (value and label)
-/// to choose `order_by` from, and the ascending or descending `order`, on
-/// the left; the `showing` number of results on the right.
+/// to choose `order_by` from, and the ascending or descending `order`, as
+/// selects on the left, followed by the buttons `add_buttons` adds; the
+/// `showing` number of results on the right.
 ///
 /// Returns whether the order changed, and the list must be fetched again.
 pub fn order_bar<T: PartialEq + Clone>(
@@ -29,6 +30,7 @@ pub fn order_bar<T: PartialEq + Clone>(
     order_by: &mut T,
     order_by_options: &[(T, Cow<'_, str>)],
     order: &mut GenericOrder,
+    add_buttons: impl FnOnce(&mut Tui),
 ) -> bool {
     let item_gap = ui.spacing().item_spacing.x;
     let mut changed = false;
@@ -42,44 +44,30 @@ pub fn order_bar<T: PartialEq + Clone>(
         .style(bar_style(item_gap))
         .show(|tui| {
             tui.wrap_mode(TextWrapMode::Extend).label(t!("order_by"));
-            group_spacer(tui);
 
-            // The order by options, then the ascending or descending order,
-            // as tab bars like the menu.
-            let mut order_by_index = order_by_options
-                .iter()
-                .position(|(value, _)| value == order_by)
-                .unwrap_or_default();
-            if tui.ui(|ui| {
-                ui.add(TabBar::new(
-                    &mut order_by_index,
-                    order_by_options.iter().map(|(_, label)| label.as_ref()),
-                ))
+            changed |= tui.ui(|ui| {
+                ui.add(
+                    Select::new((id_salt, "order_by"), order_by)
+                        .options(order_by_options.iter().cloned())
+                        .size(ButtonSize::Medium),
+                )
                 .changed()
-            }) && let Some((value, _)) = order_by_options.get(order_by_index)
-            {
-                *order_by = value.clone();
-                changed = true;
-            }
+            });
+
+            changed |= tui.ui(|ui| {
+                ui.add(
+                    Select::new((id_salt, "order"), order)
+                        .options([
+                            (GenericOrder::Asc, t!("order_asc")),
+                            (GenericOrder::Desc, t!("order_desc")),
+                        ])
+                        .size(ButtonSize::Medium),
+                )
+                .changed()
+            });
 
             group_spacer(tui);
-
-            let orders = [GenericOrder::Asc, GenericOrder::Desc];
-            let mut order_index = orders
-                .iter()
-                .position(|value| value == order)
-                .unwrap_or_default();
-            if tui.ui(|ui| {
-                ui.add(TabBar::new(
-                    &mut order_index,
-                    [t!("order_asc").to_string(), t!("order_desc").to_string()],
-                ))
-                .changed()
-            }) && let Some(value) = orders.get(order_index)
-            {
-                *order = value.clone();
-                changed = true;
-            }
+            add_buttons(tui);
 
             // Pushes the number of results to the right of the bar.
             tui.style(taffy::Style {
@@ -94,7 +82,7 @@ pub fn order_bar<T: PartialEq + Clone>(
 }
 
 /// Adds a space of `ORDER_BAR_GROUP_GAP` between two groups of the order bar.
-fn group_spacer(tui: &mut Tui) {
+pub fn group_spacer(tui: &mut Tui) {
     tui.style(taffy::Style {
         size: taffy::Size {
             width: length(ORDER_BAR_GROUP_GAP),

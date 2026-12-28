@@ -172,11 +172,13 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
                         }
                         1 => {
                             app.search_form.is_expanded = false;
+                            app.search_form.reset_pagination();
                             app.state.action.push_back(Action::GetProducts(false));
                             app.state.active_page = Page::ProductList;
                         }
                         2 => {
                             app.storage_state.history_storage_id = None;
+                            app.search_form.reset_pagination();
                             app.state.action.push_back(Action::GetStorages(false));
                             app.state.active_page = Page::StorageList;
                         }
