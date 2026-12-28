@@ -139,7 +139,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                 ui.horizontal(|ui| {
                     let actions_shown = &mut app.entity_state.entity_actions_shown;
                     let toggle_id = entity_id.unwrap_or_default();
-                    card_toggle(ui, actions_shown, toggle_id, false);
+                    card_toggle(ui, actions_shown, toggle_id);
                     if !actions_shown.contains(&toggle_id) {
                         return;
                     }
@@ -191,7 +191,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                     {
                         app.store_location_state.filter_entity.clone_from(&filter);
                         app.state.action.push_back(Action::GetStorelocations);
-                        app.state.show_page(Page::StorelocationList);
+                        app.state.active_page = Page::StorelocationList;
                     }
 
                     if entity
@@ -215,7 +215,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                     {
                         app.people_state.filter_entity.clone_from(&filter);
                         app.state.action.push_back(Action::GetPeople);
-                        app.state.show_page(Page::PeopleList);
+                        app.state.active_page = Page::PeopleList;
                     }
 
                     if app.has_permission(

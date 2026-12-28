@@ -22,6 +22,7 @@ use crate::{
         SELECT2_BORDER_WHEN_SELECTED_STROKE,
     },
     types::ProductType,
+    ui::components::listsearch::LIST_SEARCH_DEBOUNCE_DELAY,
     ui::state::{Action, ApplicationState, Page},
     utils::first_char,
 };
@@ -56,6 +57,9 @@ pub struct SearchForm {
 
     pub search_part_of_name: String,
     pub search_barecode: String,
+    /// Time of the last edit of a text input not searched yet: it is searched
+    /// `LIST_SEARCH_DEBOUNCE_DELAY` after it.
+    pub search_text_last_edit: Option<f64>,
     pub search_product_cmr: bool,
     pub search_product_to_destroy: bool,
     pub search_product_borrowed: bool,
@@ -115,6 +119,37 @@ impl SearchForm {
         self.search_product_borrowed = false;
         self.search_product_to_destroy = false;
         self.search_product_cmr = false;
+    }
+
+    /// The filters chosen with a selection (product type, select2 widgets and
+    /// checkboxes), to tell when one changes. The text inputs are not part of
+    /// them: they are searched a while after their last edit.
+    fn selected_filters(&self) -> (ProductType, [bool; 3], Vec<Vec<Option<u64>>>) {
+        (
+            self.search_product_type,
+            [
+                self.search_product_cmr,
+                self.search_product_borrowed,
+                self.search_product_to_destroy,
+            ],
+            [
+                &self.search_store_location_widget,
+                &self.search_name_widget,
+                &self.search_entity_widget,
+                &self.search_producer_ref_widget,
+                &self.search_signal_word_widget,
+                &self.search_category_widget,
+                &self.search_cas_number_widget,
+                &self.search_empirical_formula_widget,
+                &self.search_hazard_statement_widget,
+                &self.search_precautionary_statement_widget,
+                &self.search_symbol_widget,
+                &self.search_tag_widget,
+            ]
+            .iter()
+            .map(|widget| widget.selected.iter().map(|item| item.id).collect())
+            .collect(),
+        )
     }
 
     pub fn new() -> Self {
@@ -273,6 +308,7 @@ impl SearchForm {
             search_limit: 20,
             search_part_of_name: String::default(),
             search_barecode: String::default(),
+            search_text_last_edit: None,
             search_product_cmr: Default::default(),
             search_product_to_destroy: Default::default(),
             search_product_borrowed: Default::default(),
@@ -303,6 +339,13 @@ impl SearchForm {
             egui::Rect::from_two_pos(search_form_top_left, search_form_bottom_right);
 
         application_state.search_rect = search_form_rec;
+
+        // The list shown under the form is fetched again when a selection
+        // changes, when the filters are reset, or a while after a text input
+        // was last edited.
+        let selected_filters = self.selected_filters();
+        let mut filters_reset = false;
+        let mut text_edited = false;
 
         let response = ui.vertical(|ui| {
             ui.scope_builder(egui::UiBuilder::new().max_rect(search_form_rec), |ui| {
@@ -348,13 +391,15 @@ impl SearchForm {
                                 // part of name
                                 tui.ui(|ui| {
                                     filled_frame(ui, !self.search_part_of_name.is_empty(), |ui| {
-                                        ui.add(
-                                            egui::TextEdit::singleline(
-                                                &mut self.search_part_of_name,
+                                        text_edited |= ui
+                                            .add(
+                                                egui::TextEdit::singleline(
+                                                    &mut self.search_part_of_name,
+                                                )
+                                                .hint_text(t!("search_input_part_of_name"))
+                                                .min_size(egui::vec2(ui.available_width(), 0.0)),
                                             )
-                                            .hint_text(t!("search_input_part_of_name"))
-                                            .min_size(egui::vec2(ui.available_width(), 0.0)),
-                                        );
+                                            .changed();
                                     });
                                 });
 
@@ -368,10 +413,14 @@ impl SearchForm {
                                 // barecode
                                 tui.ui(|ui| {
                                     filled_frame(ui, !self.search_barecode.is_empty(), |ui| {
-                                        ui.add(
-                                            egui::TextEdit::singleline(&mut self.search_barecode)
+                                        text_edited |= ui
+                                            .add(
+                                                egui::TextEdit::singleline(
+                                                    &mut self.search_barecode,
+                                                )
                                                 .hint_text(t!("search_input_barecode")),
-                                        );
+                                            )
+                                            .changed();
                                     });
                                 });
 
@@ -520,6 +569,7 @@ impl SearchForm {
                                 .clicked()
                             {
                                 self.reset_filters();
+                                filters_reset = true;
                             }
 
                             if ui
@@ -540,6 +590,34 @@ impl SearchForm {
                 }
             });
         });
+
+        let now = ui.input(|input| input.time);
+        if text_edited {
+            self.search_text_last_edit = Some(now);
+        }
+        let text_to_search = match self.search_text_last_edit {
+            Some(last_edit) if now - last_edit >= LIST_SEARCH_DEBOUNCE_DELAY => true,
+            Some(last_edit) => {
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_secs_f64(
+                        LIST_SEARCH_DEBOUNCE_DELAY - (now - last_edit),
+                    ));
+                false
+            }
+            None => false,
+        };
+
+        if filters_reset || text_to_search || self.selected_filters() != selected_filters {
+            self.search_text_last_edit = None;
+            self.search_offset = 0;
+            self.search_product_id = None;
+            let action = if matches!(application_state.active_page, Page::StorageList) {
+                Action::GetStorages(false)
+            } else {
+                Action::GetProducts(false)
+            };
+            application_state.action.push_back(action);
+        }
 
         response.response
     }

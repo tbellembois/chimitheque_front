@@ -103,23 +103,18 @@ pub struct ApplicationState {
     pub darkmode: bool,
 }
 
-impl ApplicationState {
-    /// Shows `page`, from another tab: the tab bar selects the tab of the
-    /// page, without fetching its default list.
-    pub fn show_page(&mut self, page: Page) {
-        self.active_tab = match page {
-            Page::ProductList
-            | Page::ProductCreate
-            | Page::ProductUpdate
-            | Page::StorageList
-            | Page::StorageCreate => 1,
-            Page::Pubchem => 2,
-            Page::StorelocationList | Page::StorelocationCreate => 3,
-            Page::EntityList | Page::EntityCreate => 4,
-            Page::PeopleList => 5,
-        };
-        self.previous_tab = self.active_tab;
-        self.active_page = page;
+impl Page {
+    /// The menu tab of the page.
+    #[must_use]
+    pub fn tab(&self) -> usize {
+        match self {
+            Page::ProductList | Page::ProductCreate | Page::ProductUpdate => 1,
+            Page::StorageList | Page::StorageCreate => 2,
+            Page::Pubchem => 3,
+            Page::StorelocationList | Page::StorelocationCreate => 4,
+            Page::EntityList | Page::EntityCreate => 5,
+            Page::PeopleList => 6,
+        }
     }
 }
 

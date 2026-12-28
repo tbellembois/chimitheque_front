@@ -24,13 +24,12 @@ order_desc: "descendant"
 
 menu_bookmarks: "favoris"
 menu_products: "produits"
+menu_storages: "stockages"
 menu_storelocations: "entrepôts"
 menu_entities: "entités"
 menu_pubchem: "pubchem"
 menu_people: "personnes"
 
-switch_to_storage_view: "voir les stockages"
-switch_to_product_view: "voir les produits"
 storages_show_archives: "afficher les archives"
 storages_hide_archives: "cacher les archives"
 

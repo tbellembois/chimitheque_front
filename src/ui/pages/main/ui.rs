@@ -133,21 +133,37 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
 
                 ui.add_space(40.0);
 
-                // Menu.
+                // Menu. The tab bar draws the tabs that are not selected in the
+                // faint text color of the theme, and the selected one, with its
+                // underline, in its focus color: it is given the text color for
+                // both instead (black on the light themes), for the menu to
+                // read better, and the theme is restored after it.
+                let theme = Theme::current(ui.ctx());
+                let mut menu_theme = theme.clone();
+                menu_theme.palette.text_faint = theme.palette.text;
+                menu_theme.palette.focus = theme.palette.text;
+                menu_theme.install(ui.ctx());
+                // The tab of the page, which may have been opened from another
+                // tab, e.g. the storages of a product from its card.
+                let page_tab = app.state.active_page.tab();
+                app.state.active_tab = page_tab;
+                app.state.previous_tab = page_tab;
                 ui.add(
                     TabBar::new(
                         &mut app.state.active_tab,
                         [
                             t!("menu_bookmarks").as_str(),
                             t!("menu_products").as_str(),
+                            t!("menu_storages").as_str(),
                             t!("menu_pubchem").as_str(),
                             t!("menu_storelocations").as_str(),
                             t!("menu_entities").as_str(),
                             t!("menu_people").as_str(),
                         ],
                     )
-                    .font_size(Theme::current(ui.ctx()).typography.heading),
+                    .font_size(theme.typography.heading),
                 );
+                theme.install(ui.ctx());
 
                 if app.state.active_tab != app.state.previous_tab {
                     match app.state.active_tab {
@@ -160,21 +176,26 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
                             app.state.active_page = Page::ProductList;
                         }
                         2 => {
-                            app.state.active_page = Page::Pubchem;
+                            app.storage_state.history_storage_id = None;
+                            app.state.action.push_back(Action::GetStorages(false));
+                            app.state.active_page = Page::StorageList;
                         }
                         3 => {
+                            app.state.active_page = Page::Pubchem;
+                        }
+                        4 => {
                             app.state.action.push_back(Action::GetStorelocations);
                             app.state.active_page = Page::StorelocationList;
                         }
-                        4 => {
+                        5 => {
                             app.state.action.push_back(Action::GetEntities);
                             app.state.active_page = Page::EntityList;
                         }
-                        5 => {
+                        6 => {
                             app.state.action.push_back(Action::GetPeople);
                             app.state.active_page = Page::PeopleList;
                         }
-                        // The tab bar only has the six tabs above.
+                        // The tab bar only has the seven tabs above.
                         _ => {}
                     }
 

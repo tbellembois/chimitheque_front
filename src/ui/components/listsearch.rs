@@ -8,7 +8,7 @@ use crate::utils::first_char;
 
 /// The delay, in seconds, between the last edit of the search and the
 /// search itself.
-const LIST_SEARCH_DEBOUNCE_DELAY: f64 = 0.5;
+pub(crate) const LIST_SEARCH_DEBOUNCE_DELAY: f64 = 0.5;
 
 /// Shows the search bar of a list page: the `total` number of items, the
 /// `search` input with its `hint`, and a button to reset it.

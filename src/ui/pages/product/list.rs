@@ -52,26 +52,6 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
             }
 
             if app.has_permission(
-                &chimitheque_types::permission::ProtectedItem::Storages,
-                None,
-                &ehttp::Method::GET,
-                &app.permissions.clone(),
-            ) && tui.ui(|ui| {
-                ui.add(
-                    Button::icon_text(
-                        first_char(icons::PACKAGE),
-                        t!("switch_to_storage_view").to_string(),
-                    )
-                    .size(ButtonSize::Medium),
-                )
-                .clicked()
-            }) {
-                app.storage_state.history_storage_id = None;
-                app.state.action.push_back(Action::GetStorages(false));
-                app.state.active_page = Page::StorageList;
-            }
-
-            if app.has_permission(
                 &chimitheque_types::permission::ProtectedItem::Products,
                 None,
                 &ehttp::Method::POST,

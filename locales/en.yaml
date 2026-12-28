@@ -24,13 +24,12 @@ order_desc: "descending"
 
 menu_bookmarks: "bookmarks"
 menu_products: "products"
+menu_storages: "storages"
 menu_storelocations: "store locations"
 menu_entities: "entities"
 menu_pubchem: "pubchem"
 menu_people: "people"
 
-switch_to_storage_view: "view storages"
-switch_to_product_view: "view products"
 storages_show_archives: "show archives"
 storages_hide_archives: "hide archives"
 

@@ -3,12 +3,13 @@
 
 use std::borrow::Cow;
 
-use egui::{RichText, TextWrapMode};
+use egui::TextWrapMode;
 use egui_taffy::{
     Tui, TuiBuilderLogic,
     taffy::{self, prelude::length},
     tui,
 };
+use elegance::TabBar;
 use rust_i18n::t;
 
 use crate::types::GenericOrder;
@@ -16,9 +17,9 @@ use crate::types::GenericOrder;
 /// The horizontal gap between the groups of the order bar.
 const ORDER_BAR_GROUP_GAP: f32 = 20.0;
 
-/// Shows the order bar `id_salt`: the `showing` number of results, then
-/// the `order_by_options` (value and label) to choose `order_by` from, and
-/// the ascending or descending `order`.
+/// Shows the order bar `id_salt`: the `order_by_options` (value and label)
+/// to choose `order_by` from, and the ascending or descending `order`, on
+/// the left; the `showing` number of results on the right.
 ///
 /// Returns whether the order changed, and the list must be fetched again.
 pub fn order_bar<T: PartialEq + Clone>(
@@ -40,29 +41,53 @@ pub fn order_bar<T: PartialEq + Clone>(
         .reserve_available_width()
         .style(bar_style(item_gap))
         .show(|tui| {
+            tui.wrap_mode(TextWrapMode::Extend).label(t!("order_by"));
+            group_spacer(tui);
+
+            // The order by options, then the ascending or descending order,
+            // as tab bars like the menu.
+            let mut order_by_index = order_by_options
+                .iter()
+                .position(|(value, _)| value == order_by)
+                .unwrap_or_default();
+            if tui.ui(|ui| {
+                ui.add(TabBar::new(
+                    &mut order_by_index,
+                    order_by_options.iter().map(|(_, label)| label.as_ref()),
+                ))
+                .changed()
+            }) && let Some((value, _)) = order_by_options.get(order_by_index)
+            {
+                *order_by = value.clone();
+                changed = true;
+            }
+
+            group_spacer(tui);
+
+            let orders = [GenericOrder::Asc, GenericOrder::Desc];
+            let mut order_index = orders
+                .iter()
+                .position(|value| value == order)
+                .unwrap_or_default();
+            if tui.ui(|ui| {
+                ui.add(TabBar::new(
+                    &mut order_index,
+                    [t!("order_asc").to_string(), t!("order_desc").to_string()],
+                ))
+                .changed()
+            }) && let Some(value) = orders.get(order_index)
+            {
+                *order = value.clone();
+                changed = true;
+            }
+
+            // Pushes the number of results to the right of the bar.
+            tui.style(taffy::Style {
+                flex_grow: 1.0,
+                ..Default::default()
+            })
+            .add_empty();
             tui.wrap_mode(TextWrapMode::Extend).label(showing);
-            group_spacer(tui);
-            tui.wrap_mode(TextWrapMode::Extend)
-                .label(RichText::new(t!("order_by")).underline());
-            group_spacer(tui);
-
-            for (value, label) in order_by_options {
-                changed |= tui.wrap_mode(TextWrapMode::Extend).ui(|ui| {
-                    ui.selectable_value(order_by, value.clone(), label.as_ref())
-                        .clicked()
-                });
-            }
-
-            group_spacer(tui);
-
-            for (value, label) in [
-                (GenericOrder::Asc, t!("order_asc")),
-                (GenericOrder::Desc, t!("order_desc")),
-            ] {
-                changed |= tui
-                    .wrap_mode(TextWrapMode::Extend)
-                    .ui(|ui| ui.selectable_value(order, value, label.as_ref()).clicked());
-            }
         });
 
     changed
@@ -88,6 +113,10 @@ fn bar_style(gap: f32) -> taffy::Style {
         flex_direction: taffy::FlexDirection::Row,
         flex_wrap: taffy::FlexWrap::Wrap,
         align_items: taffy::AlignItems::CENTER,
+        size: taffy::Size {
+            width: taffy::Dimension::percent(1.0),
+            height: taffy::Dimension::auto(),
+        },
         gap: taffy::Size {
             width: length(gap),
             height: length(gap),

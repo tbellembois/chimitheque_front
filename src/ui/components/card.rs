@@ -10,7 +10,7 @@ use egui_taffy::{
     },
     tui,
 };
-use elegance::Button;
+use elegance::{Button, Card, Theme};
 
 use crate::utils::first_char;
 
@@ -27,16 +27,54 @@ const CARD_LIST_ROW_GAP: f32 = 10.0;
 /// near its bottom.
 const CARD_LIST_NEAR_BOTTOM_DISTANCE: f32 = 50.0;
 
+/// The top and bottom padding of a card of a card list.
+const CARD_VERTICAL_PADDING: f32 = 10.0;
+
+/// A card of a card list (products, storages): compact, with less vertical
+/// padding than the default.
+pub fn list_card(ui: &egui::Ui) -> Card {
+    let padding = Theme::current(ui.ctx()).card_padding;
+    Card::new().padding(egui::vec2(padding, CARD_VERTICAL_PADDING))
+}
+
+/// Shows the `title` of a card as a heading, followed by the `hints` (e.g.
+/// counts or states). The title is truncated to leave the hints their room,
+/// and shown whole on hover.
+pub fn card_title(ui: &mut egui::Ui, title: &str, hints: Vec<RichText>) {
+    let spacing = ui.spacing().item_spacing.x;
+    let hints_width: f32 = hints
+        .iter()
+        .map(|hint| {
+            WidgetText::from(hint.clone())
+                .into_galley(
+                    ui,
+                    Some(egui::TextWrapMode::Extend),
+                    f32::INFINITY,
+                    egui::TextStyle::Body,
+                )
+                .size()
+                .x
+                + spacing
+        })
+        .sum();
+    ui.scope(|ui| {
+        ui.set_max_width((ui.available_width() - hints_width).max(0.0));
+        ui.add(egui::Label::new(Theme::current(ui.ctx()).heading_text(title)).truncate());
+    });
+    for hint in hints {
+        ui.label(hint);
+    }
+}
+
 /// Shows the button that expands (+) or shrinks (-) the card `id`, and
 /// updates the `cards_shown` ids when it is clicked.
-pub fn card_toggle(ui: &mut egui::Ui, cards_shown: &mut Vec<u64>, id: u64, outline: bool) {
+pub fn card_toggle(ui: &mut egui::Ui, cards_shown: &mut Vec<u64>, id: u64) {
     let shown = cards_shown.contains(&id);
     let icon = if shown { icons::MINUS } else { icons::PLUS };
-    let mut button = Button::icon(first_char(icon), String::new());
-    if outline {
-        button = button.outline();
-    }
-    if ui.add(button).clicked() {
+    if ui
+        .add(Button::icon(first_char(icon), String::new()))
+        .clicked()
+    {
         if shown {
             cards_shown.retain(|shown_id| *shown_id != id);
         } else {

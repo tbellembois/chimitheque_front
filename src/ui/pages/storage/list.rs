@@ -14,7 +14,7 @@ use crate::{
             storagelabel::render_storage_label,
             toolbar::{toolbar, toolbar_spacer},
         },
-        state::{Action, Page},
+        state::Action,
     },
     utils::first_char,
 };
@@ -69,25 +69,6 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                 .clicked()
             }) {
                 app.state.action.push_back(Action::ExportStorages);
-            }
-
-            if app.has_permission(
-                &chimitheque_types::permission::ProtectedItem::Products,
-                None,
-                &ehttp::Method::GET,
-                &app.permissions.clone(),
-            ) && tui.ui(|ui| {
-                ui.add(
-                    Button::icon_text(
-                        first_char(icons::TAG),
-                        t!("switch_to_product_view").to_string(),
-                    )
-                    .size(ButtonSize::Medium),
-                )
-                .clicked()
-            }) {
-                app.state.action.push_back(Action::GetProducts(false));
-                app.state.active_page = Page::ProductList;
             }
 
             let archives_label = if app.storage_state.storages_show_archives {
