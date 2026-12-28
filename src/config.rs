@@ -39,9 +39,9 @@ pub const HEADER_BOTTOM_MARGIN: i8 = 20;
 
 pub const APP_CORNER_RADIUS: egui::CornerRadius = egui::CornerRadius::same(5);
 
-pub const SEARCH_FORM_WIDTH: f32 = 925.0;
+pub const SEARCH_FORM_WIDTH: f32 = 1100.0;
 pub const SEARCH_FORM_WIDGET_HORIZONTAL_SPACING: f32 = 20.0;
-pub const SEARCH_FORM_WIDGET_VERTICAL_SPACING: f32 = 20.0;
+pub const SEARCH_FORM_WIDGET_VERTICAL_SPACING: f32 = 10.0;
 
 pub const CREATE_PRODUCT_FORM_DESIRED_WIDTH: f32 = 925.0;
 pub const CREATE_PRODUCT_FORM_INNER_MARGIN: egui::Margin = egui::Margin::symmetric(20, 20);

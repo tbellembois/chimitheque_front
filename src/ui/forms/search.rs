@@ -9,7 +9,7 @@ use egui_taffy::{
     },
     tui,
 };
-use elegance::{Accent, Button, ButtonSize, Card, SegmentedControl, SegmentedSize};
+use elegance::{Accent, Button, ButtonSize, SegmentedControl, SegmentedSize};
 use rust_i18n::t;
 use std::sync::Arc;
 
@@ -22,6 +22,7 @@ use crate::{
         SELECT2_BORDER_WHEN_SELECTED_STROKE,
     },
     types::ProductType,
+    ui::components::card::list_card,
     ui::components::listsearch::LIST_SEARCH_DEBOUNCE_DELAY,
     ui::state::{Action, ApplicationState, Page},
     utils::first_char,
@@ -350,39 +351,95 @@ impl SearchForm {
         let response = ui.vertical(|ui| {
             ui.scope_builder(egui::UiBuilder::new().max_rect(search_form_rec), |ui| {
                 if self.is_expanded {
-                    Card::new().show(ui, |ui| {
+                    // Compact, like the cards of the lists.
+                    list_card(ui).show(ui, |ui| {
+                        // The product type, and the buttons of the form.
                         ui.horizontal(|ui| {
-                            ui.centered_and_justified(|ui| {
-                                // The selected segment is the index of the
-                                // product type in SEARCH_PRODUCT_TYPES.
-                                let mut product_type_index = SEARCH_PRODUCT_TYPES
-                                    .iter()
-                                    .position(|product_type| {
-                                        *product_type == self.search_product_type
-                                    })
-                                    .unwrap_or_default();
-                                ui.add(
-                                    SegmentedControl::new(
-                                        &mut product_type_index,
-                                        [
-                                            t!("search_form_product_type_all"),
-                                            t!("search_form_product_type_chemical"),
-                                            t!("search_form_product_type_biological"),
-                                            t!("search_form_product_type_consumable"),
-                                        ],
-                                    )
-                                    .size(SegmentedSize::Medium),
-                                );
-                                self.search_product_type = SEARCH_PRODUCT_TYPES
-                                    .get(product_type_index)
-                                    .copied()
-                                    .unwrap_or_default();
-                            });
+                            // The selected segment is the index of the
+                            // product type in SEARCH_PRODUCT_TYPES.
+                            let mut product_type_index = SEARCH_PRODUCT_TYPES
+                                .iter()
+                                .position(|product_type| *product_type == self.search_product_type)
+                                .unwrap_or_default();
+                            ui.add(
+                                SegmentedControl::new(
+                                    &mut product_type_index,
+                                    [
+                                        t!("search_form_product_type_all"),
+                                        t!("search_form_product_type_chemical"),
+                                        t!("search_form_product_type_biological"),
+                                        t!("search_form_product_type_consumable"),
+                                    ],
+                                )
+                                .size(SegmentedSize::Medium),
+                            );
+                            self.search_product_type = SEARCH_PRODUCT_TYPES
+                                .get(product_type_index)
+                                .copied()
+                                .unwrap_or_default();
+
+                            // The Search, reset filter and shrink buttons, on
+                            // the right.
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if ui
+                                        .add(
+                                            Button::icon_text(
+                                                first_char(icons::LIST_MAGNIFYING_GLASS),
+                                                t!("search_form_action_search").to_string(),
+                                            )
+                                            .size(ButtonSize::Medium),
+                                        )
+                                        .clicked()
+                                    {
+                                        self.search_offset = 0;
+                                        self.search_product_id = None;
+                                        application_state
+                                            .action
+                                            .push_back(Action::GetProducts(false));
+                                        application_state.active_page = Page::ProductList;
+                                    }
+
+                                    let reset_label = t!("search_form_action_reset_filter");
+                                    if ui
+                                        .add(
+                                            Button::icon(
+                                                first_char(icons::ERASER),
+                                                reset_label.to_string(),
+                                            )
+                                            .accent(Accent::Green)
+                                            .size(ButtonSize::Medium),
+                                        )
+                                        .on_hover_text(reset_label)
+                                        .clicked()
+                                    {
+                                        self.reset_filters();
+                                        filters_reset = true;
+                                    }
+
+                                    let shrink_label = t!("search_form_shrink");
+                                    if ui
+                                        .add(
+                                            Button::icon(
+                                                first_char(icons::ARROWS_IN),
+                                                shrink_label.to_string(),
+                                            )
+                                            .accent(Accent::Green)
+                                            .size(ButtonSize::Medium),
+                                        )
+                                        .on_hover_text(shrink_label)
+                                        .clicked()
+                                    {
+                                        self.is_expanded = false;
+                                    }
+                                },
+                            );
                         });
 
                         ui.add_space(search_form_widget_vertical_spacing);
 
-                        // The main search fields, in 3 equal columns. The cells stretch to
+                        // The main search fields, in equal columns. The cells stretch to
                         // the column width, so the widgets only fill `available_width`.
                         tui(ui, ui.scope_id().with("search_form_grid"))
                             .reserve_available_width()
@@ -448,10 +505,10 @@ impl SearchForm {
 
                         ui.add_space(search_form_widget_vertical_spacing);
 
-                        let collapse_state = ui.collapsing(t!("advanced_search"), |ui| {
+                        ui.collapsing(t!("advanced_search"), |ui| {
                             ui.add_space(search_form_widget_vertical_spacing);
 
-                            // The advanced search fields, in 3 equal columns.
+                            // The advanced search fields, in equal columns.
                             tui(ui, ui.scope_id().with("advanced_search_form_grid"))
                                 .reserve_available_width()
                                 .style(search_form_grid_style())
@@ -500,91 +557,30 @@ impl SearchForm {
                                         self.search_precautionary_statement_widget.ui(ui);
                                     });
 
-                                    // cmr
+                                    // cmr, borrowed and to destroy, in one cell.
                                     tui.ui(|ui| {
-                                        filled_frame(ui, self.search_product_cmr, |ui| {
-                                            ui.add(egui::Checkbox::new(
-                                                &mut self.search_product_cmr,
-                                                t!("search_form_product_cmr"),
-                                            ));
-                                        });
-                                    });
-
-                                    // borrowed
-                                    tui.ui(|ui| {
-                                        filled_frame(ui, self.search_product_borrowed, |ui| {
-                                            ui.add(egui::Checkbox::new(
-                                                &mut self.search_product_borrowed,
-                                                t!("search_form_product_borrowed"),
-                                            ));
-                                        });
-                                    });
-
-                                    // to destroy
-                                    tui.ui(|ui| {
-                                        filled_frame(ui, self.search_product_to_destroy, |ui| {
-                                            ui.add(egui::Checkbox::new(
-                                                &mut self.search_product_to_destroy,
-                                                t!("search_form_product_to_destroy"),
-                                            ));
+                                        ui.horizontal_wrapped(|ui| {
+                                            for (checked, label) in [
+                                                (
+                                                    &mut self.search_product_cmr,
+                                                    t!("search_form_product_cmr"),
+                                                ),
+                                                (
+                                                    &mut self.search_product_borrowed,
+                                                    t!("search_form_product_borrowed"),
+                                                ),
+                                                (
+                                                    &mut self.search_product_to_destroy,
+                                                    t!("search_form_product_to_destroy"),
+                                                ),
+                                            ] {
+                                                filled_frame(ui, *checked, |ui| {
+                                                    ui.add(egui::Checkbox::new(checked, label));
+                                                });
+                                            }
                                         });
                                     });
                                 });
-                        });
-
-                        if collapse_state.fully_open() {
-                            ui.add_space(search_form_widget_vertical_spacing);
-                        }
-
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                            if ui
-                                .add(
-                                    Button::icon_text(
-                                        first_char(icons::LIST_MAGNIFYING_GLASS),
-                                        t!("search_form_action_search").to_string(),
-                                    )
-                                    .size(ButtonSize::Large),
-                                )
-                                .clicked()
-                            {
-                                self.search_offset = 0;
-                                self.search_product_id = None;
-                                application_state
-                                    .action
-                                    .push_back(Action::GetProducts(false));
-                                application_state.active_page = Page::ProductList;
-                            }
-
-                            ui.add_space(20.0);
-
-                            if ui
-                                .add(
-                                    Button::icon_text(
-                                        first_char(icons::ERASER),
-                                        t!("search_form_action_reset_filter").to_string(),
-                                    )
-                                    .accent(Accent::Green)
-                                    .size(ButtonSize::Medium),
-                                )
-                                .clicked()
-                            {
-                                self.reset_filters();
-                                filters_reset = true;
-                            }
-
-                            if ui
-                                .add(
-                                    Button::icon_text(
-                                        first_char(icons::ARROWS_IN),
-                                        t!("search_form_shrink").to_string(),
-                                    )
-                                    .accent(Accent::Green)
-                                    .size(ButtonSize::Medium),
-                                )
-                                .clicked()
-                            {
-                                self.is_expanded = false;
-                            }
                         });
                     });
                 }
@@ -623,12 +619,15 @@ impl SearchForm {
     }
 }
 
-/// The `egui_taffy` style of the search form grids: 3 equal columns filling
+/// The number of columns of the search form grids.
+const SEARCH_FORM_COLUMNS: usize = 4;
+
+/// The `egui_taffy` style of the search form grids: equal columns filling
 /// the available width, with cells stretched to the column width.
 fn search_form_grid_style() -> taffy::Style {
     taffy::Style {
         display: taffy::Display::Grid,
-        grid_template_columns: vec![flex(1.0); 3],
+        grid_template_columns: vec![flex(1.0); SEARCH_FORM_COLUMNS],
         gap: taffy::Size {
             width: length(SEARCH_FORM_WIDGET_HORIZONTAL_SPACING),
             height: length(SEARCH_FORM_WIDGET_VERTICAL_SPACING),
