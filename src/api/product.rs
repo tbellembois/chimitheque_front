@@ -4,6 +4,7 @@ use crate::{
     types::{SharedProductAndCountList, SharedProductId},
 };
 use chimitheque_types::{product::Product, requestfilter::RequestFilter};
+use egui_select2::select2::{SelectItem, SelectItems, SharedSelect2Items};
 use wasm_rs_shared_channel::spsc::Sender;
 
 fn build_request(request_filter: &RequestFilter) -> ehttp::Request {
@@ -163,4 +164,101 @@ pub fn get_products(
             format!("getting products (offset: {offset}) \u{E06C} done")
         );
     });
+}
+
+/// The label of `product` in a select: its name, followed by its specificity
+/// and its CAS number when it has them, to tell apart the products of the
+/// same name.
+#[must_use]
+pub fn product_select_label(product: &Product) -> String {
+    let mut label = product.name.name_label.clone();
+    if let Some(specificity) = product
+        .product_specificity
+        .as_ref()
+        .filter(|specificity| !specificity.is_empty())
+    {
+        label.push(' ');
+        label.push_str(specificity);
+    }
+    if let Some(cas_number) = &product.cas_number {
+        label.push_str(" (");
+        label.push_str(&cas_number.cas_number_label);
+        label.push(')');
+    }
+    label
+}
+
+/// Loads the products whose name contains `query`, as select suggestions.
+pub fn load_suggestions(
+    shared_suggestions: &SharedSelect2Items,
+    limit: usize,
+    offset: usize,
+    query: &str,
+) {
+    let request = build_request(&RequestFilter {
+        custom_name_part_of: Some(query.to_string()),
+        limit: Some(limit),
+        offset: Some(offset),
+        ..Default::default()
+    });
+
+    let shared_suggestions = shared_suggestions.clone();
+
+    ehttp::fetch(request, move |mayerr_response| match mayerr_response {
+        Ok(response) => match crate::api::parse_json_response::<(Vec<Product>, u64)>(&response) {
+            Ok((products, total)) => {
+                let items: Vec<SelectItem> = products
+                    .iter()
+                    .map(|product| SelectItem {
+                        id: product.product_id,
+                        label: product_select_label(product),
+                    })
+                    .collect();
+                let total = match usize::try_from(total) {
+                    Ok(total) => total,
+                    Err(e) => {
+                        elog!(error, format!("{e}"));
+                        return;
+                    }
+                };
+                match shared_suggestions.lock() {
+                    Ok(mut suggestions) => *suggestions = Some(SelectItems { items, total }),
+                    Err(e) => elog!(error, format!("{e}")),
+                }
+            }
+            Err(e) => elog!(error, format!("{e}")),
+        },
+        Err(e) => elog!(error, e.clone()),
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::product_select_label;
+    use chimitheque_types::{casnumber::CasNumber, name::Name, product::Product};
+
+    fn product(specificity: Option<&str>, cas_number: Option<&str>) -> Product {
+        Product {
+            name: Name {
+                name_label: "ethanol".to_string(),
+                ..Default::default()
+            },
+            product_specificity: specificity.map(str::to_string),
+            cas_number: cas_number.map(|cas_number| CasNumber {
+                cas_number_label: cas_number.to_string(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn test_product_select_label() {
+        assert_eq!(product_select_label(&product(None, None)), "ethanol");
+        assert_eq!(product_select_label(&product(Some(""), None)), "ethanol");
+        assert_eq!(
+            product_select_label(&product(Some("absolute"), Some("64-17-5"))),
+            "ethanol absolute (64-17-5)"
+        );
+    }
 }

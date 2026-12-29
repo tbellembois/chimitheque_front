@@ -35,6 +35,41 @@ pub(crate) fn save_item(
     shared_changed_id: SharedChangedItemId,
     channel_sender: Sender<i32>,
 ) {
+    match id {
+        Some(id) => send_item(
+            item,
+            ehttp::Request::put,
+            &format!("{path}/{id}"),
+            "updating",
+            name,
+            shared_changed_id,
+            channel_sender,
+        ),
+        None => send_item(
+            item,
+            ehttp::Request::post,
+            path,
+            "creating",
+            name,
+            shared_changed_id,
+            channel_sender,
+        ),
+    }
+}
+
+/// Sends `item`, named `name` in the logs, as JSON to the backend endpoint
+/// `path` with the request built by `method` (e.g. `ehttp::Request::post`),
+/// logging the `verb` that names what is done, and sets `shared_changed_id`
+/// to the id the backend answers.
+pub(crate) fn send_item(
+    item: &impl serde::Serialize,
+    method: fn(String, Vec<u8>) -> ehttp::Request,
+    path: &str,
+    verb: &'static str,
+    name: String,
+    shared_changed_id: SharedChangedItemId,
+    channel_sender: Sender<i32>,
+) {
     let body = match serde_json::to_vec(item) {
         Ok(body) => body,
         Err(e) => {
@@ -48,14 +83,7 @@ pub(crate) fn save_item(
         (authorization, token.as_str()),
         ("Content-Type", "application/json; charset=UTF-8;"),
     ]);
-    let (verb, request) = match id {
-        Some(id) => (
-            "updating",
-            ehttp::Request::put(backend_url(&format!("{path}/{id}")), body),
-        ),
-        None => ("creating", ehttp::Request::post(backend_url(path), body)),
-    };
-    let request = request.with_headers(headers);
+    let request = method(backend_url(path), body).with_headers(headers);
 
     let _ = channel_sender.send(&1_i32);
 

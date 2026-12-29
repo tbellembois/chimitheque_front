@@ -59,6 +59,9 @@ pub enum Action {
     },
     DeleteStorage(u64),
     DeleteProduct(u64),
+    /// Imports the shown `PubChem` product as a new product, or as the
+    /// product of the given id whose data it replaces.
+    ImportPubchemProduct(Option<u64>),
     /// Creates the store location, or updates it when it has an id.
     SaveStoreLocation(Box<chimitheque_types::storelocation::StoreLocation>),
     DeleteStoreLocation(u64),

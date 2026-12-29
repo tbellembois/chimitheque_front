@@ -1,3 +1,8 @@
+use std::sync::Arc;
+
+use egui_select2::select2::{Configuration, EguiSelect2};
+use rust_i18n::t;
+
 use crate::types::{
     GenericOrder, ProductsOrderBy, SharedChangedItemId, SharedEntityAndCountList,
     SharedPersonAndCountList, SharedProductAndCountList, SharedProductId,
@@ -106,11 +111,49 @@ pub struct PeopleState {
 }
 
 /// State for the `PubChem` search page.
-#[derive(Default)]
 pub struct PubchemState {
     pub pubchem_autocomplete: SharedPubchemAutocomplete,
     pub pubchem_product: SharedPubchemProduct,
     pub pubchem_search: String,
     pub pubchem_search_name_clicked: String,
     pub pubchem_results_expanded: bool,
+    /// The product the `PubChem` product replaces when it is imported.
+    pub replaced_product_widget: EguiSelect2,
+}
+
+impl Default for PubchemState {
+    fn default() -> Self {
+        let translations = egui_select2::select2::Translations {
+            loading: t!("select2_loading").to_string(),
+            no_results: t!("select2_no_results").to_string(),
+            add: t!("select2_add").to_string(),
+            new: t!("select2_new").to_string(),
+            remove: t!("select2_remove").to_string(),
+            load_more: t!("select2_load_more").to_string(),
+            multi_valued: t!("select2_multi_valued").to_string(),
+            ..Default::default()
+        };
+
+        Self {
+            pubchem_autocomplete: SharedPubchemAutocomplete::default(),
+            pubchem_product: SharedPubchemProduct::default(),
+            pubchem_search: String::new(),
+            pubchem_search_name_clicked: String::new(),
+            pubchem_results_expanded: false,
+            // One of the products the connected user can read.
+            replaced_product_widget: EguiSelect2::new(
+                Arc::new(crate::api::product::load_suggestions),
+                &t!("select2_hint_replaced_product"),
+                Some(translations),
+                None,
+                None,
+                None,
+                Some(Configuration {
+                    read_only: true,
+                    ..Default::default()
+                }),
+                None,
+            ),
+        }
+    }
 }

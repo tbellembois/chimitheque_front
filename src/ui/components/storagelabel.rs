@@ -148,197 +148,201 @@ pub fn render_storage_label(app: &mut App, ui: &mut egui::Ui, storage: &Storage)
                 if !is_history {
                     // The action buttons, from right to left: history, delete,
                     // archive or restore, borrow or return, clone and edit, each
-                    // if the connected user may do it.
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-                        // The storage, as named in the confirmation and borrow dialogs.
-                        let description = match &storage.storage_barecode {
-                            Some(barecode) if !barecode.is_empty() => {
-                                format!("{} ({barecode})", storage.product.name.name_label)
-                            }
-                            _ => storage.product.name.name_label.clone(),
-                        };
-                        let permissions = app.permissions.clone();
-
-                        // The storage and its earlier versions, in the storage list.
-                        if storage.storage_hc > 0
-                            && app.has_permission(
-                                &ProtectedItem::Storages,
-                                None,
-                                &ehttp::Method::GET,
-                                &permissions,
-                            )
-                            && ui
-                                .add(
-                                    Button::icon_text(
-                                        first_char(icons::CLOCK_COUNTER_CLOCKWISE),
-                                        t!(
-                                            "storage_label_action_history",
-                                            count = storage.storage_hc
-                                        )
-                                        .to_string(),
-                                    )
-                                    .outline()
-                                    .accent(Accent::Blue),
-                                )
-                                .clicked()
-                        {
-                            app.storage_state.history_storage_id = Some(storage_id);
-                            app.search_form.search_offset = 0;
-                            app.state.action.push_back(Action::GetStorages(false));
-                        }
-
-                        // Deleting asks for a confirmation, in the storage list page.
-                        if app.has_permission(
-                            &ProtectedItem::Storages,
-                            Some(storage_id),
-                            &ehttp::Method::DELETE,
-                            &permissions,
-                        ) && ui
-                            .add(
-                                Button::icon_text(
-                                    first_char(icons::TRASH),
-                                    t!("storage_label_action_delete").to_string(),
-                                )
-                                .outline()
-                                .accent(Accent::Red),
-                            )
-                            .clicked()
-                        {
-                            app.storage_state.delete_storage =
-                                Some((storage_id, description.clone()));
-                        }
-
-                        // Archiving is checked on the backend like deleting.
-                        let (archive_icon, archive_label, archive_accent) =
-                            if storage.storage_archive {
-                                (
-                                    icons::ARROW_COUNTER_CLOCKWISE,
-                                    t!("storage_label_action_restore"),
-                                    Accent::Green,
-                                )
-                            } else {
-                                (
-                                    icons::ARCHIVE,
-                                    t!("storage_label_action_archive"),
-                                    Accent::Amber,
-                                )
-                            };
-                        if app.has_permission(
-                            &ProtectedItem::Storages,
-                            Some(storage_id),
-                            &ehttp::Method::DELETE,
-                            &permissions,
-                        ) && ui
-                            .add(
-                                Button::icon_text(
-                                    first_char(archive_icon),
-                                    archive_label.to_string(),
-                                )
-                                .accent(archive_accent),
-                            )
-                            .clicked()
-                        {
-                            app.state.action.push_back(Action::ToggleStorageArchive {
-                                storage_id,
-                                archived: storage.storage_archive,
-                            });
-                        }
-
-                        // A storage is borrowed by the people who read it; the backend checks it
-                        // like reading the storage. A borrowed storage is returned with its
-                        // borrower; an archived storage can not be lent.
-                        if app.has_permission(
-                            &ProtectedItem::Storages,
-                            Some(storage_id),
-                            &ehttp::Method::GET,
-                            &permissions,
-                        ) {
-                            if let Some(borrowing) = &storage.borrowing {
-                                if ui
-                                    .add(
-                                        Button::icon_text(
-                                            first_char(icons::HAND_ARROW_UP),
-                                            t!("storage_label_action_return").to_string(),
-                                        )
-                                        .accent(Accent::Amber),
-                                    )
-                                    .clicked()
-                                {
-                                    app.state.action.push_back(Action::ToggleBorrowing {
-                                        storage_id,
-                                        borrower_id: borrowing
-                                            .borrower
-                                            .person_id
-                                            .unwrap_or_default(),
-                                        borrower_email: borrowing.borrower.person_email.clone(),
-                                        comment: String::new(),
-                                    });
+                    // if the connected user may do it. On more lines when they
+                    // do not fit, for the card to keep the width of its column.
+                    ui.with_layout(
+                        egui::Layout::right_to_left(egui::Align::Min).with_main_wrap(true),
+                        |ui| {
+                            // The storage, as named in the confirmation and borrow dialogs.
+                            let description = match &storage.storage_barecode {
+                                Some(barecode) if !barecode.is_empty() => {
+                                    format!("{} ({barecode})", storage.product.name.name_label)
                                 }
-                            } else if !storage.storage_archive
-                                && !storage.storage_borrowed
+                                _ => storage.product.name.name_label.clone(),
+                            };
+                            let permissions = app.permissions.clone();
+
+                            // The storage and its earlier versions, in the storage list.
+                            if storage.storage_hc > 0
+                                && app.has_permission(
+                                    &ProtectedItem::Storages,
+                                    None,
+                                    &ehttp::Method::GET,
+                                    &permissions,
+                                )
                                 && ui
                                     .add(
                                         Button::icon_text(
-                                            first_char(icons::HAND_ARROW_DOWN),
-                                            t!("storage_label_action_borrow").to_string(),
+                                            first_char(icons::CLOCK_COUNTER_CLOCKWISE),
+                                            t!(
+                                                "storage_label_action_history",
+                                                count = storage.storage_hc
+                                            )
+                                            .to_string(),
                                         )
                                         .outline()
                                         .accent(Accent::Blue),
                                     )
                                     .clicked()
                             {
-                                app.borrow_storage_form.open(
-                                    storage_id,
-                                    description,
-                                    storage
-                                        .store_location
-                                        .entity
-                                        .as_ref()
-                                        .and_then(|entity| entity.entity_id),
-                                );
+                                app.storage_state.history_storage_id = Some(storage_id);
+                                app.search_form.search_offset = 0;
+                                app.state.action.push_back(Action::GetStorages(false));
                             }
-                        }
 
-                        if app.has_permission(
-                            &ProtectedItem::Storages,
-                            None,
-                            &ehttp::Method::POST,
-                            &permissions,
-                        ) && ui
-                            .add(
-                                Button::icon_text(
-                                    first_char(icons::COPY),
-                                    t!("storage_label_action_clone").to_string(),
+                            // Deleting asks for a confirmation, in the storage list page.
+                            if app.has_permission(
+                                &ProtectedItem::Storages,
+                                Some(storage_id),
+                                &ehttp::Method::DELETE,
+                                &permissions,
+                            ) && ui
+                                .add(
+                                    Button::icon_text(
+                                        first_char(icons::TRASH),
+                                        t!("storage_label_action_delete").to_string(),
+                                    )
+                                    .outline()
+                                    .accent(Accent::Red),
                                 )
-                                .outline()
-                                .accent(Accent::Blue),
-                            )
-                            .clicked()
-                        {
-                            app.create_storage_form.fill_from_storage(storage, true);
-                            app.state.active_page = Page::StorageCreate;
-                        }
+                                .clicked()
+                            {
+                                app.storage_state.delete_storage =
+                                    Some((storage_id, description.clone()));
+                            }
 
-                        if app.has_permission(
-                            &ProtectedItem::Storages,
-                            Some(storage_id),
-                            &ehttp::Method::PUT,
-                            &permissions,
-                        ) && ui
-                            .add(
-                                Button::icon_text(
-                                    first_char(icons::PENCIL),
-                                    t!("storage_label_action_edit").to_string(),
+                            // Archiving is checked on the backend like deleting.
+                            let (archive_icon, archive_label, archive_accent) =
+                                if storage.storage_archive {
+                                    (
+                                        icons::ARROW_COUNTER_CLOCKWISE,
+                                        t!("storage_label_action_restore"),
+                                        Accent::Green,
+                                    )
+                                } else {
+                                    (
+                                        icons::ARCHIVE,
+                                        t!("storage_label_action_archive"),
+                                        Accent::Amber,
+                                    )
+                                };
+                            if app.has_permission(
+                                &ProtectedItem::Storages,
+                                Some(storage_id),
+                                &ehttp::Method::DELETE,
+                                &permissions,
+                            ) && ui
+                                .add(
+                                    Button::icon_text(
+                                        first_char(archive_icon),
+                                        archive_label.to_string(),
+                                    )
+                                    .accent(archive_accent),
                                 )
-                                .outline()
-                                .accent(Accent::Blue),
-                            )
-                            .clicked()
-                        {
-                            app.create_storage_form.fill_from_storage(storage, false);
-                            app.state.active_page = Page::StorageCreate;
-                        }
-                    });
+                                .clicked()
+                            {
+                                app.state.action.push_back(Action::ToggleStorageArchive {
+                                    storage_id,
+                                    archived: storage.storage_archive,
+                                });
+                            }
+
+                            // A storage is borrowed by the people who read it; the backend checks it
+                            // like reading the storage. A borrowed storage is returned with its
+                            // borrower; an archived storage can not be lent.
+                            if app.has_permission(
+                                &ProtectedItem::Storages,
+                                Some(storage_id),
+                                &ehttp::Method::GET,
+                                &permissions,
+                            ) {
+                                if let Some(borrowing) = &storage.borrowing {
+                                    if ui
+                                        .add(
+                                            Button::icon_text(
+                                                first_char(icons::HAND_ARROW_UP),
+                                                t!("storage_label_action_return").to_string(),
+                                            )
+                                            .accent(Accent::Amber),
+                                        )
+                                        .clicked()
+                                    {
+                                        app.state.action.push_back(Action::ToggleBorrowing {
+                                            storage_id,
+                                            borrower_id: borrowing
+                                                .borrower
+                                                .person_id
+                                                .unwrap_or_default(),
+                                            borrower_email: borrowing.borrower.person_email.clone(),
+                                            comment: String::new(),
+                                        });
+                                    }
+                                } else if !storage.storage_archive
+                                    && !storage.storage_borrowed
+                                    && ui
+                                        .add(
+                                            Button::icon_text(
+                                                first_char(icons::HAND_ARROW_DOWN),
+                                                t!("storage_label_action_borrow").to_string(),
+                                            )
+                                            .outline()
+                                            .accent(Accent::Blue),
+                                        )
+                                        .clicked()
+                                {
+                                    app.borrow_storage_form.open(
+                                        storage_id,
+                                        description,
+                                        storage
+                                            .store_location
+                                            .entity
+                                            .as_ref()
+                                            .and_then(|entity| entity.entity_id),
+                                    );
+                                }
+                            }
+
+                            if app.has_permission(
+                                &ProtectedItem::Storages,
+                                None,
+                                &ehttp::Method::POST,
+                                &permissions,
+                            ) && ui
+                                .add(
+                                    Button::icon_text(
+                                        first_char(icons::COPY),
+                                        t!("storage_label_action_clone").to_string(),
+                                    )
+                                    .outline()
+                                    .accent(Accent::Blue),
+                                )
+                                .clicked()
+                            {
+                                app.create_storage_form.fill_from_storage(storage, true);
+                                app.state.active_page = Page::StorageCreate;
+                            }
+
+                            if app.has_permission(
+                                &ProtectedItem::Storages,
+                                Some(storage_id),
+                                &ehttp::Method::PUT,
+                                &permissions,
+                            ) && ui
+                                .add(
+                                    Button::icon_text(
+                                        first_char(icons::PENCIL),
+                                        t!("storage_label_action_edit").to_string(),
+                                    )
+                                    .outline()
+                                    .accent(Accent::Blue),
+                                )
+                                .clicked()
+                            {
+                                app.create_storage_form.fill_from_storage(storage, false);
+                                app.state.active_page = Page::StorageCreate;
+                            }
+                        },
+                    );
 
                     ui.separator();
                 }

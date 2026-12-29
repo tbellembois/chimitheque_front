@@ -6,7 +6,7 @@ use crate::api::entity::get_entities;
 use crate::api::people::get_people;
 use crate::api::permission::get_permissions;
 use crate::api::product::{get_products, save_product};
-use crate::api::pubchemproduct::get_pubchem_product;
+use crate::api::pubchemproduct::{get_pubchem_product, import_pubchem_product};
 use crate::api::pubchemsearch::get_pubchem_autocomplete;
 use crate::api::stock::get_stock;
 use crate::api::storage::{delete_storage, get_storages, save_storage, toggle_storage_archive};
@@ -29,6 +29,7 @@ use crate::ui::domain_state::{
 use crate::ui::forms::borrowstorage::BorrowStorageForm;
 use crate::ui::forms::createentity::CreateEntityForm;
 use crate::ui::forms::createproduct::CreateProductForm;
+use crate::ui::forms::createproduct::select2_selected_layout;
 use crate::ui::forms::createstorage::CreateStorageForm;
 use crate::ui::forms::createstorelocation::CreateStoreLocationForm;
 use crate::ui::forms::search::SearchForm;
@@ -613,6 +614,7 @@ impl eframe::App for App {
             self.create_store_location_form.apply_layout();
             self.create_entity_form.apply_layout();
             self.update_person_form.apply_layout();
+            self.pubchem_state.replaced_product_widget.selected_layout = select2_selected_layout();
 
             // Get connected user.
             get_connected_user(Arc::clone(&self.connected_user), self.sender());
@@ -967,6 +969,22 @@ impl eframe::App for App {
                         self.sender(),
                     );
                 }
+                Action::ImportPubchemProduct(replaced_product_id) => {
+                    let pubchem_product = self
+                        .pubchem_state
+                        .pubchem_product
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .clone();
+                    if let Some(pubchem_product) = pubchem_product {
+                        import_pubchem_product(
+                            &pubchem_product,
+                            replaced_product_id,
+                            Arc::clone(&self.product_state.saved_product_id),
+                            self.sender(),
+                        );
+                    }
+                }
                 Action::DeleteProduct(product_id) => {
                     delete_item(
                         "products",
@@ -1146,6 +1164,7 @@ impl eframe::App for App {
         self.update_person_form
             .person_entities_widget
             .check_loading();
+        self.pubchem_state.replaced_product_widget.check_loading();
 
         // Download the exports the backend sent.
         for (export, filename) in [

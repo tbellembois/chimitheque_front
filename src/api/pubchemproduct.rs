@@ -1,4 +1,8 @@
-use crate::{elog, keycloak::get_token, types::SharedPubchemProduct};
+use crate::{
+    elog,
+    keycloak::get_token,
+    types::{SharedProductId, SharedPubchemProduct},
+};
 use chimitheque_types::pubchemproduct::PubchemProduct;
 use wasm_rs_shared_channel::spsc::Sender;
 
@@ -62,4 +66,36 @@ pub fn get_pubchem_product(
             format!("getting pubchem product with {name_clone} \u{E06C} done")
         );
     });
+}
+
+/// Imports `pubchem_product` as a new product, or as the product
+/// `replaced_product_id` whose data it replaces, and sets
+/// `shared_saved_product_id` to the id of the product.
+pub fn import_pubchem_product(
+    pubchem_product: &PubchemProduct,
+    replaced_product_id: Option<u64>,
+    shared_saved_product_id: SharedProductId,
+    channel_sender: Sender<i32>,
+) {
+    let name = pubchem_product.name.clone().unwrap_or_default();
+    match replaced_product_id {
+        Some(product_id) => crate::api::send_item(
+            pubchem_product,
+            ehttp::Request::post,
+            &format!("products/pubchemproduct/{product_id}"),
+            "replacing with pubchem",
+            name,
+            shared_saved_product_id,
+            channel_sender,
+        ),
+        None => crate::api::send_item(
+            pubchem_product,
+            ehttp::Request::post,
+            "products/pubchemproduct",
+            "importing from pubchem",
+            name,
+            shared_saved_product_id,
+            channel_sender,
+        ),
+    }
 }

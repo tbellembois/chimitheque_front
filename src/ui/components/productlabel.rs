@@ -1,7 +1,9 @@
+use crate::api::product::product_select_label;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use chimitheque_types::{product::Product, producttype::ProductType, unit::Unit};
 use egui::{RichText, Vec2};
 use egui_phosphor::regular as icons;
+use egui_select2::select2::SelectItem;
 use egui_taffy::{TuiBuilderLogic, tui};
 use elegance::{Accent, Badge, BadgeTone, Button, Theme};
 use rust_i18n::t;
@@ -103,147 +105,182 @@ pub fn render_product_label(app: &mut App, ui: &mut egui::Ui, product: Product) 
 
                 // Top aligned: centered, the row would take the height of the
                 // grid row, set by the label next to this one, and show the
-                // buttons in the middle of it.
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-                    // Deleting asks for a confirmation, in the product list
-                    // page. The backend refuses to delete a product with
-                    // storages, archived and history ones included.
-                    if app.has_permission(
-                        &chimitheque_types::permission::ProtectedItem::Products,
-                        product.product_id,
-                        &ehttp::Method::DELETE,
-                        &app.permissions.clone(),
-                    ) && ui
-                        .add(
+                // buttons in the middle of it. On more lines when they do not
+                // fit, for the card to keep the width of its column.
+                ui.with_layout(
+                    egui::Layout::right_to_left(egui::Align::Min).with_main_wrap(true),
+                    |ui| {
+                        // Deleting asks for a confirmation, in the product list
+                        // page. The backend refuses to delete a product with
+                        // storages, archived and history ones included.
+                        if app.has_permission(
+                            &chimitheque_types::permission::ProtectedItem::Products,
+                            product.product_id,
+                            &ehttp::Method::DELETE,
+                            &app.permissions.clone(),
+                        ) && ui
+                            .add(
+                                Button::icon_text(
+                                    first_char(icons::TRASH),
+                                    t!("product_label_action_delete").to_string(),
+                                )
+                                .outline()
+                                .accent(Accent::Red),
+                            )
+                            .clicked()
+                        {
+                            app.product_state.delete_product =
+                                Some((product_id, product.name.name_label.clone()));
+                        }
+
+                        if app.has_permission(
+                            &chimitheque_types::permission::ProtectedItem::Storages,
+                            None,
+                            &ehttp::Method::GET,
+                            &app.permissions.clone(),
+                        ) && ui
+                            .add(
+                                Button::icon_text(
+                                    first_char(icons::PACKAGE),
+                                    t!("product_label_action_storages").to_string(),
+                                )
+                                .outline()
+                                .accent(Accent::Blue),
+                            )
+                            .clicked()
+                        {
+                            // Show the storages of the product.
+                            app.search_form.search_offset = 0;
+                            app.search_form.search_product_id = product.product_id;
+                            app.storage_state.history_storage_id = None;
+                            app.state.action.push_back(Action::GetStorages(false));
+                            app.state.active_page = Page::StorageList;
+                        }
+
+                        if app.has_permission(
+                            &chimitheque_types::permission::ProtectedItem::Storages,
+                            None,
+                            &ehttp::Method::POST,
+                            &app.permissions.clone(),
+                        ) && ui
+                            .add(
+                                Button::icon_text(
+                                    first_char(icons::BOX_ARROW_DOWN),
+                                    t!("product_label_action_store").to_string(),
+                                )
+                                .outline()
+                                .accent(Accent::Blue),
+                            )
+                            .clicked()
+                        {
+                            app.create_storage_form.reset_form();
+                            app.create_storage_form.create_storage_product = Some(product.clone());
+                            app.state.active_page = Page::StorageCreate;
+                        }
+
+                        if app.has_permission(
+                            &chimitheque_types::permission::ProtectedItem::Products,
+                            // Checked on the backend with `PUT /f/products/{id}`.
+                            product.product_id,
+                            &ehttp::Method::PUT,
+                            &app.permissions.clone(),
+                        ) && ui
+                            .add(
+                                Button::icon_text(
+                                    first_char(icons::PENCIL),
+                                    t!("product_label_action_edit").to_string(),
+                                )
+                                .outline()
+                                .accent(Accent::Blue),
+                            )
+                            .clicked()
+                        {
+                            app.create_product_form.fill_from_product(&product);
+                            app.state.active_page = Page::ProductUpdate;
+                        }
+
+                        // Replace its data with the one of a PubChem compound:
+                        // the PubChem page is opened with this product to
+                        // replace, and its name searched.
+                        if app.has_permission(
+                            &chimitheque_types::permission::ProtectedItem::Products,
+                            product.product_id,
+                            &ehttp::Method::PUT,
+                            &app.permissions.clone(),
+                        ) && ui
+                            .add(
+                                Button::icon_text(
+                                    first_char(icons::SWAP),
+                                    t!("product_label_action_replace_pubchem").to_string(),
+                                )
+                                .outline()
+                                .accent(Accent::Blue),
+                            )
+                            .clicked()
+                        {
+                            app.pubchem_state.replaced_product_widget.selected = vec![SelectItem {
+                                id: product.product_id,
+                                label: product_select_label(&product),
+                            }];
+                            app.pubchem_state
+                                .pubchem_search
+                                .clone_from(&product.name.name_label);
+                            app.pubchem_state.pubchem_results_expanded = true;
+                            app.state.action.push_back(Action::GetPubchemAutocomplete);
+                            app.state.active_page = Page::Pubchem;
+                        }
+
+                        // Anyone who reads the products may bookmark one. The
+                        // button of a bookmarked product removes its bookmark.
+                        let bookmark_button = if product.product_has_bookmark {
                             Button::icon_text(
-                                first_char(icons::TRASH),
-                                t!("product_label_action_delete").to_string(),
+                                first_char(icons::BOOKMARK),
+                                t!("product_label_action_unbookmark").to_string(),
+                            )
+                            .accent(Accent::Amber)
+                        } else {
+                            Button::icon_text(
+                                first_char(icons::BOOKMARK),
+                                t!("product_label_action_bookmark").to_string(),
                             )
                             .outline()
-                            .accent(Accent::Red),
-                        )
-                        .clicked()
-                    {
-                        app.product_state.delete_product =
-                            Some((product_id, product.name.name_label.clone()));
-                    }
+                            .accent(Accent::Blue)
+                        };
+                        if app.has_permission(
+                            &chimitheque_types::permission::ProtectedItem::Bookmarks,
+                            None,
+                            &ehttp::Method::PUT,
+                            &app.permissions.clone(),
+                        ) && ui.add(bookmark_button).clicked()
+                        {
+                            app.state
+                                .action
+                                .push_back(Action::ToggleBookmark(product_id));
+                        }
 
-                    if app.has_permission(
-                        &chimitheque_types::permission::ProtectedItem::Storages,
-                        None,
-                        &ehttp::Method::GET,
-                        &app.permissions.clone(),
-                    ) && ui
-                        .add(
-                            Button::icon_text(
-                                first_char(icons::PACKAGE),
-                                t!("product_label_action_storages").to_string(),
+                        if app.has_permission(
+                            &chimitheque_types::permission::ProtectedItem::Storages,
+                            None,
+                            &ehttp::Method::GET,
+                            &app.permissions.clone(),
+                        ) && ui
+                            .add(
+                                Button::icon_text(
+                                    first_char(icons::STACK),
+                                    t!("product_label_action_stock").to_string(),
+                                )
+                                .outline()
+                                .accent(Accent::Blue),
                             )
-                            .outline()
-                            .accent(Accent::Blue),
-                        )
-                        .clicked()
-                    {
-                        // Show the storages of the product.
-                        app.search_form.search_offset = 0;
-                        app.search_form.search_product_id = product.product_id;
-                        app.storage_state.history_storage_id = None;
-                        app.state.action.push_back(Action::GetStorages(false));
-                        app.state.active_page = Page::StorageList;
-                    }
-
-                    if app.has_permission(
-                        &chimitheque_types::permission::ProtectedItem::Storages,
-                        None,
-                        &ehttp::Method::POST,
-                        &app.permissions.clone(),
-                    ) && ui
-                        .add(
-                            Button::icon_text(
-                                first_char(icons::BOX_ARROW_DOWN),
-                                t!("product_label_action_store").to_string(),
-                            )
-                            .outline()
-                            .accent(Accent::Blue),
-                        )
-                        .clicked()
-                    {
-                        app.create_storage_form.reset_form();
-                        app.create_storage_form.create_storage_product = Some(product.clone());
-                        app.state.active_page = Page::StorageCreate;
-                    }
-
-                    if app.has_permission(
-                        &chimitheque_types::permission::ProtectedItem::Products,
-                        // Checked on the backend with `PUT /f/products/{id}`.
-                        product.product_id,
-                        &ehttp::Method::PUT,
-                        &app.permissions.clone(),
-                    ) && ui
-                        .add(
-                            Button::icon_text(
-                                first_char(icons::PENCIL),
-                                t!("product_label_action_edit").to_string(),
-                            )
-                            .outline()
-                            .accent(Accent::Blue),
-                        )
-                        .clicked()
-                    {
-                        app.create_product_form.fill_from_product(&product);
-                        app.state.active_page = Page::ProductUpdate;
-                    }
-
-                    // Anyone who reads the products may bookmark one. The
-                    // button of a bookmarked product removes its bookmark.
-                    let bookmark_button = if product.product_has_bookmark {
-                        Button::icon_text(
-                            first_char(icons::BOOKMARK),
-                            t!("product_label_action_unbookmark").to_string(),
-                        )
-                        .accent(Accent::Amber)
-                    } else {
-                        Button::icon_text(
-                            first_char(icons::BOOKMARK),
-                            t!("product_label_action_bookmark").to_string(),
-                        )
-                        .outline()
-                        .accent(Accent::Blue)
-                    };
-                    if app.has_permission(
-                        &chimitheque_types::permission::ProtectedItem::Bookmarks,
-                        None,
-                        &ehttp::Method::PUT,
-                        &app.permissions.clone(),
-                    ) && ui.add(bookmark_button).clicked()
-                    {
-                        app.state
-                            .action
-                            .push_back(Action::ToggleBookmark(product_id));
-                    }
-
-                    if app.has_permission(
-                        &chimitheque_types::permission::ProtectedItem::Storages,
-                        None,
-                        &ehttp::Method::GET,
-                        &app.permissions.clone(),
-                    ) && ui
-                        .add(
-                            Button::icon_text(
-                                first_char(icons::STACK),
-                                t!("product_label_action_stock").to_string(),
-                            )
-                            .outline()
-                            .accent(Accent::Blue),
-                        )
-                        .clicked()
-                    {
-                        app.product_state
-                            .stock_product_name
-                            .clone_from(&product.name.name_label);
-                        app.state.action.push_back(Action::GetStock(product_id));
-                    }
-                });
+                            .clicked()
+                        {
+                            app.product_state
+                                .stock_product_name
+                                .clone_from(&product.name.name_label);
+                            app.state.action.push_back(Action::GetStock(product_id));
+                        }
+                    },
+                );
 
                 ui.separator();
 

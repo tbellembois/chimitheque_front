@@ -3,9 +3,10 @@ use crate::ui::app::App;
 use crate::ui::components::card::{field, grid_field};
 use crate::ui::state::Action;
 use crate::utils::{base64_to_egui_texture, first_char};
+use chimitheque_types::permission::ProtectedItem;
 use egui::RichText;
 use egui_phosphor::regular as icons;
-use elegance::{Button, ButtonSize, Card};
+use elegance::{Accent, Button, ButtonSize, Card};
 use rust_i18n::t;
 
 pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -80,6 +81,10 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         if let Ok(may_be_pubchem_product) = app.get_pubchem_product()
             && let Some(pubchem_product) = may_be_pubchem_product
         {
+            import_buttons(app, ui);
+
+            ui.add_space(20.0);
+
             egui::ScrollArea::vertical()
                 .id_salt("pubchem_product_scrollarea")
                 .show(ui, |ui| {
@@ -141,4 +146,71 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                 });
         }
     });
+}
+
+/// Shows the buttons that import the shown `PubChem` product: as a new
+/// product, or as the product chosen in the select, whose data it replaces;
+/// each if the connected user may do it. The product list then shows the
+/// product alone.
+fn import_buttons(app: &mut App, ui: &mut egui::Ui) {
+    let permissions = app.permissions.clone();
+
+    if app.has_permission(
+        &ProtectedItem::Products,
+        None,
+        &ehttp::Method::POST,
+        &permissions,
+    ) && ui
+        .add(
+            Button::icon_text(
+                first_char(icons::FILE_PLUS),
+                t!("pubchem_action_import").to_string(),
+            )
+            .accent(Accent::Green)
+            .size(ButtonSize::Medium),
+        )
+        .clicked()
+    {
+        app.state
+            .action
+            .push_back(Action::ImportPubchemProduct(None));
+    }
+
+    ui.add_space(10.0);
+
+    let widget = &mut app.pubchem_state.replaced_product_widget;
+    widget.configuration.min_size = egui::vec2(ui.available_width(), 0.0);
+    widget.ui(ui);
+
+    let replaced_product_id = app
+        .pubchem_state
+        .replaced_product_widget
+        .selected
+        .first()
+        .and_then(|item| item.id);
+    if let Some(product_id) = replaced_product_id
+        && app.has_permission(
+            &ProtectedItem::Products,
+            Some(product_id),
+            &ehttp::Method::PUT,
+            &permissions,
+        )
+        && ui
+            .add(
+                Button::icon_text(
+                    first_char(icons::SWAP),
+                    t!("pubchem_action_replace").to_string(),
+                )
+                .accent(Accent::Amber)
+                .size(ButtonSize::Medium),
+            )
+            .clicked()
+    {
+        app.pubchem_state
+            .replaced_product_widget
+            .clear_selected_items();
+        app.state
+            .action
+            .push_back(Action::ImportPubchemProduct(Some(product_id)));
+    }
 }
