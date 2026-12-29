@@ -1,4 +1,5 @@
 //! Create product form.
+use crate::ui::forms::select2_translations;
 use base64::{Engine, engine::general_purpose};
 use chimitheque_types::{
     casnumber::CasNumber, category::Category, cenumber::CeNumber, classofcompound::ClassOfCompound,
@@ -8,7 +9,7 @@ use chimitheque_types::{
     product::Product, signalword::SignalWord, supplier::Supplier, supplierref::SupplierRef,
     symbol::Symbol, tag::Tag, unit::Unit,
 };
-use egui::{Color32, Response, Stroke, TextBuffer};
+use egui::{Color32, Response, Stroke};
 use egui_phosphor::regular as icons;
 use egui_select2::select2::{Configuration, EguiSelect2, SelectItem, ValidateNewItemFn};
 use egui_taffy::{
@@ -553,23 +554,12 @@ impl CreateProductForm {
     }
 
     pub fn new() -> Self {
-        let translations = egui_select2::select2::Translations {
-            loading: t!("select2_loading").to_string(),
-            no_results: t!("select2_no_results").to_string(),
-            add: t!("select2_add").to_string(),
-            new: t!("select2_new").to_string(),
-            remove: t!("select2_remove").to_string(),
-            load_more: t!("select2_load_more").to_string(),
-            multi_valued: t!("select2_multi_valued").to_string(),
-            ..Default::default()
-        };
-
         // We can not set selected_layout as when new is called statics (in config.rs) have not been initialized yet.
         CreateProductForm {
             create_product_tag_widget: EguiSelect2::new(
                 Arc::new(crate::api::tag::load_suggestions),
-                t!("select2_hint_tag").as_str(),
-                Some(translations.clone()),
+                "",
+                None,
                 None,
                 Some(Box::new(error_badge)),
                 Some(Arc::new(validators::tag::validate)),
@@ -579,11 +569,12 @@ impl CreateProductForm {
                     ..Default::default()
                 }),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_tag")),
             create_product_category_widget: EguiSelect2::new(
                 Arc::new(crate::api::category::load_suggestions),
-                t!("select2_hint_category").as_str(),
-                Some(translations.clone()),
+                "",
+                None,
                 None,
                 None,
                 None,
@@ -593,11 +584,12 @@ impl CreateProductForm {
                     ..Default::default()
                 }),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_category")),
             create_product_name_widget: EguiSelect2::new(
                 Arc::new(crate::api::name::load_suggestions),
-                t!("select2_hint_name").as_str(),
-                Some(translations.clone()),
+                "",
+                None,
                 None,
                 Some(Box::new(error_badge)),
                 Some(Arc::new(validators::name::validate)),
@@ -607,11 +599,12 @@ impl CreateProductForm {
                     ..Default::default()
                 }),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_name")),
             create_product_synonym_widget: EguiSelect2::new(
                 Arc::new(crate::api::name::load_suggestions),
-                t!("select2_hint_synonym").as_str(),
-                Some(translations.clone()),
+                "",
+                None,
                 None,
                 Some(Box::new(error_badge)),
                 Some(Arc::new(validators::name::validate)),
@@ -621,11 +614,12 @@ impl CreateProductForm {
                     ..Default::default()
                 }),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_synonym")),
             create_product_empirical_formula_widget: EguiSelect2::new(
                 Arc::new(crate::api::empiricalformula::load_suggestions),
-                t!("select2_hint_empirical_formula").as_str(),
-                Some(translations.clone()),
+                "",
+                None,
                 None,
                 Some(Box::new(error_badge)),
                 Some(Arc::new(validators::empiricalformula::validate)),
@@ -635,11 +629,12 @@ impl CreateProductForm {
                     ..Default::default()
                 }),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_empirical_formula")),
             create_product_linear_formula_widget: EguiSelect2::new(
                 Arc::new(crate::api::linearformula::load_suggestions),
-                t!("select2_hint_linear_formula").as_str(),
-                Some(translations.clone()),
+                "",
+                None,
                 None,
                 Some(Box::new(error_badge)),
                 Some(Arc::new(validators::linearformula::validate)),
@@ -649,11 +644,12 @@ impl CreateProductForm {
                     ..Default::default()
                 }),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_linear_formula")),
             create_product_cas_number_widget: EguiSelect2::new(
                 Arc::new(crate::api::casnumber::load_suggestions),
-                t!("select2_hint_cas_number").as_str(),
-                Some(translations.clone()),
+                "",
+                None,
                 None,
                 Some(Box::new(error_badge)),
                 Some(Arc::new(validators::casnumber::validate)),
@@ -663,11 +659,12 @@ impl CreateProductForm {
                     ..Default::default()
                 }),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_cas_number")),
             create_product_ce_number_widget: EguiSelect2::new(
                 Arc::new(crate::api::cenumber::load_suggestions),
-                t!("select2_hint_ce_number").as_str(),
-                Some(translations.clone()),
+                "",
+                None,
                 None,
                 Some(Box::new(error_badge)),
                 Some(Arc::new(validators::cenumber::validate)),
@@ -677,11 +674,12 @@ impl CreateProductForm {
                     ..Default::default()
                 }),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_ce_number")),
             create_product_unit_molecular_weight_widget: EguiSelect2::new(
                 Arc::new(crate::api::unitmolecularweight::load_suggestions),
-                t!("select2_hint_unit_molecular_weight").as_str(),
-                Some(translations.clone()),
+                "",
+                None,
                 None,
                 None,
                 None,
@@ -691,11 +689,12 @@ impl CreateProductForm {
                     ..Default::default()
                 }),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_unit_molecular_weight")),
             create_product_unit_temperature_widget: EguiSelect2::new(
                 Arc::new(crate::api::unittemperature::load_suggestions),
-                t!("select2_hint_unit_temperature").as_str(),
-                Some(translations.clone()),
+                "",
+                None,
                 None,
                 None,
                 None,
@@ -705,11 +704,12 @@ impl CreateProductForm {
                     ..Default::default()
                 }),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_unit_temperature")),
             create_product_physical_state_widget: EguiSelect2::new(
                 Arc::new(crate::api::physicalstate::load_suggestions),
-                t!("select2_hint_physical_state").as_str(),
-                Some(translations.clone()),
+                "",
+                None,
                 None,
                 None,
                 None,
@@ -719,11 +719,12 @@ impl CreateProductForm {
                     ..Default::default()
                 }),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_physical_state")),
             create_product_class_of_compound_widget: EguiSelect2::new(
                 Arc::new(crate::api::classofcompound::load_suggestions),
-                t!("select2_hint_class_of_compound").as_str(),
-                Some(translations.clone()),
+                "",
+                None,
                 None,
                 Some(Box::new(error_badge)),
                 Some(Arc::new(validators::classofcompound::validate)),
@@ -733,11 +734,12 @@ impl CreateProductForm {
                     ..Default::default()
                 }),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_class_of_compound")),
             create_product_signal_word_widget: EguiSelect2::new(
                 Arc::new(crate::api::signalword::load_suggestions),
-                t!("select2_hint_signal_word").as_str(),
-                Some(translations.clone()),
+                "",
+                None,
                 None,
                 None,
                 None,
@@ -747,19 +749,17 @@ impl CreateProductForm {
                     ..Default::default()
                 }),
                 None,
-            ),
-            create_product_symbol_widget: crate::api::symbol::symbol_select(
-                translations.clone(),
-                Configuration {
-                    multiple: true,
-                    read_only: true,
-                    ..Default::default()
-                },
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_signal_word")),
+            create_product_symbol_widget: crate::api::symbol::symbol_select(Configuration {
+                multiple: true,
+                read_only: true,
+                ..Default::default()
+            }),
             create_product_hazard_statement_widget: EguiSelect2::new(
                 Arc::new(crate::api::hazardstatement::load_suggestions),
-                t!("select2_hint_hazard_statement").as_str(),
-                Some(translations.clone()),
+                "",
+                None,
                 None,
                 None,
                 None,
@@ -769,11 +769,12 @@ impl CreateProductForm {
                     ..Default::default()
                 }),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_hazard_statement")),
             create_product_precautionary_statement_widget: EguiSelect2::new(
                 Arc::new(crate::api::precautionarystatement::load_suggestions),
-                t!("select2_hint_precautionary_statement").as_str(),
-                Some(translations.clone()),
+                "",
+                None,
                 None,
                 None,
                 None,
@@ -783,11 +784,12 @@ impl CreateProductForm {
                     ..Default::default()
                 }),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_precautionary_statement")),
             create_product_unit_concentration_widget: EguiSelect2::new(
                 Arc::new(crate::api::unitconcentration::load_suggestions),
-                t!("select2_hint_unit_concentration").as_str(),
-                Some(translations.clone()),
+                "",
+                None,
                 None,
                 None,
                 None,
@@ -797,11 +799,12 @@ impl CreateProductForm {
                     ..Default::default()
                 }),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_unit_concentration")),
             create_product_producer_widget: EguiSelect2::new(
                 Arc::new(crate::api::producer::load_suggestions),
-                t!("select2_hint_producer").as_str(),
-                Some(translations.clone()),
+                "",
+                None,
                 None,
                 None,
                 None,
@@ -811,12 +814,13 @@ impl CreateProductForm {
                     ..Default::default()
                 }),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_producer")),
             // Enabled, with its loader, once a producer is selected.
             create_product_producer_ref_widget: EguiSelect2::new(
                 Arc::new(|_, _, _, _| ()),
-                t!("select2_hint_producer_ref").as_str(),
-                Some(translations.clone()),
+                "",
+                None,
                 None,
                 Some(Box::new(error_badge)),
                 None,
@@ -827,11 +831,12 @@ impl CreateProductForm {
                     ..Default::default()
                 }),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_producer_ref")),
             create_product_supplier_widget: EguiSelect2::new(
                 Arc::new(crate::api::supplier::load_suggestions),
-                t!("select2_hint_supplier").as_str(),
-                Some(translations.clone()),
+                "",
+                None,
                 None,
                 None,
                 None,
@@ -841,12 +846,13 @@ impl CreateProductForm {
                     ..Default::default()
                 }),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_supplier")),
             // Enabled, with its loader, once a supplier is selected.
             create_product_supplier_refs_widget: EguiSelect2::new(
                 Arc::new(|_, _, _, _| ()),
-                t!("select2_hint_supplier_ref").as_str(),
-                Some(translations.clone()),
+                "",
+                None,
                 None,
                 Some(Box::new(error_badge)),
                 None,
@@ -857,7 +863,8 @@ impl CreateProductForm {
                     ..Default::default()
                 }),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_supplier_ref")),
 
             // Initialize all remaining fields
             create_product_type: ProductType::Chemical,

@@ -1,5 +1,6 @@
 //! Update person form: the people are created by the backend, at their
 //! first login.
+use crate::ui::forms::select2_translations;
 use std::{collections::BTreeMap, sync::Arc};
 
 use chimitheque_types::{
@@ -183,17 +184,6 @@ impl UpdatePersonForm {
 
     #[must_use]
     pub fn new() -> Self {
-        let translations = egui_select2::select2::Translations {
-            loading: t!("select2_loading").to_string(),
-            no_results: t!("select2_no_results").to_string(),
-            add: t!("select2_add").to_string(),
-            new: t!("select2_new").to_string(),
-            remove: t!("select2_remove").to_string(),
-            load_more: t!("select2_load_more").to_string(),
-            multi_valued: t!("select2_multi_valued").to_string(),
-            ..Default::default()
-        };
-
         // We can not set selected_layout as when new is called statics (in config.rs) have not been initialized yet.
         UpdatePersonForm {
             update_person_id: None,
@@ -201,8 +191,8 @@ impl UpdatePersonForm {
             // The entities the connected user can read, several of them.
             person_entities_widget: EguiSelect2::new(
                 Arc::new(crate::api::entity::load_suggestions),
-                &t!("select2_hint_entities"),
-                Some(translations),
+                "",
+                None,
                 None,
                 None,
                 None,
@@ -212,7 +202,8 @@ impl UpdatePersonForm {
                     ..Default::default()
                 }),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_entities")),
             person_write_products: false,
             person_read_restricted_products: false,
             person_storages_permissions: BTreeMap::new(),

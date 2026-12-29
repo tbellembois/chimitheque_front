@@ -1,10 +1,11 @@
 //! Create storage form, also to update or clone a storage.
+use crate::ui::forms::select2_translations;
 use chimitheque_types::{
     product::Product, producttype::ProductType, storage::Storage, storelocation::StoreLocation,
     supplier::Supplier, unit::Unit,
 };
 use chrono::{DateTime, Datelike, NaiveDate, Utc};
-use egui::{Response, TextBuffer};
+use egui::Response;
 use egui_extras::DatePickerButton;
 use egui_phosphor::regular as icons;
 use egui_select2::select2::{Configuration, EguiSelect2, SelectItem};
@@ -213,16 +214,6 @@ impl CreateStorageForm {
 
     #[must_use]
     pub fn new() -> Self {
-        let translations = egui_select2::select2::Translations {
-            loading: t!("select2_loading").to_string(),
-            no_results: t!("select2_no_results").to_string(),
-            add: t!("select2_add").to_string(),
-            new: t!("select2_new").to_string(),
-            remove: t!("select2_remove").to_string(),
-            load_more: t!("select2_load_more").to_string(),
-            multi_valued: t!("select2_multi_valued").to_string(),
-            ..Default::default()
-        };
         // All the selects take a single existing item.
         let configuration = || Configuration {
             multiple: false,
@@ -247,46 +238,50 @@ impl CreateStorageForm {
                         query,
                     );
                 }),
-                t!("select2_hint_store_location").as_str(),
-                Some(translations.clone()),
+                "",
+                None,
                 None,
                 None,
                 None,
                 Some(configuration()),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_store_location")),
             create_storage_supplier_widget: EguiSelect2::new(
                 Arc::new(crate::api::supplier::load_suggestions),
-                t!("select2_hint_supplier").as_str(),
-                Some(translations.clone()),
+                "",
+                None,
                 None,
                 None,
                 None,
                 Some(configuration()),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_supplier")),
             create_storage_quantity: 0.0,
             create_storage_unit_quantity_widget: EguiSelect2::new(
                 Arc::new(crate::api::unitquantity::load_suggestions),
-                t!("select2_hint_unit_quantity").as_str(),
-                Some(translations.clone()),
+                "",
+                None,
                 None,
                 None,
                 None,
                 Some(configuration()),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_unit_quantity")),
             create_storage_concentration: 0.0,
             create_storage_unit_concentration_widget: EguiSelect2::new(
                 Arc::new(crate::api::unitconcentration::load_suggestions),
-                t!("select2_hint_unit_concentration").as_str(),
-                Some(translations),
+                "",
+                None,
                 None,
                 None,
                 None,
                 Some(configuration()),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_unit_concentration")),
             create_storage_number_of_bag: 0,
             create_storage_number_of_carton: 0,
             create_storage_entry_date: None,

@@ -1,4 +1,5 @@
-use egui::{Color32, Response, Stroke, TextBuffer};
+use crate::ui::forms::select2_translations;
+use egui::{Color32, Response, Stroke};
 use egui_phosphor::regular as icons;
 use egui_select2::select2::EguiSelect2;
 use egui_taffy::{
@@ -160,16 +161,6 @@ impl SearchForm {
     }
 
     pub fn new() -> Self {
-        let translations = egui_select2::select2::Translations {
-            loading: t!("select2_loading").to_string(),
-            no_results: t!("select2_no_results").to_string(),
-            add: t!("select2_add").to_string(),
-            new: t!("select2_new").to_string(),
-            remove: t!("select2_remove").to_string(),
-            load_more: t!("select2_load_more").to_string(),
-            ..Default::default()
-        };
-
         // We can not set selected_layout as when new is called statics (in config.rs) have not been initialized yet.
         SearchForm {
             search_store_location_widget: EguiSelect2::new(
@@ -183,34 +174,37 @@ impl SearchForm {
                         query,
                     );
                 }),
-                t!("select2_hint_store_location").as_str(),
-                Some(translations.clone()),
+                "",
                 None,
                 None,
                 None,
                 None,
                 None,
-            ),
+                None,
+            )
+            .with_translations_fn(select2_translations("select2_hint_store_location")),
             search_name_widget: EguiSelect2::new(
                 Arc::new(crate::api::name::load_suggestions),
-                t!("select2_hint_name").as_str(),
-                Some(translations.clone()),
+                "",
                 None,
                 None,
                 None,
                 None,
                 None,
-            ),
+                None,
+            )
+            .with_translations_fn(select2_translations("select2_hint_name")),
             search_entity_widget: EguiSelect2::new(
                 Arc::new(crate::api::entity::load_suggestions),
-                t!("select2_hint_entity").as_str(),
-                Some(translations.clone()),
+                "",
                 None,
                 None,
                 None,
                 None,
                 None,
-            ),
+                None,
+            )
+            .with_translations_fn(select2_translations("select2_hint_entity")),
             search_producer_ref_widget: EguiSelect2::new(
                 Arc::new(|shared_suggestions, limit, offset, query| {
                     crate::api::producerref::load_suggestions(
@@ -221,88 +215,93 @@ impl SearchForm {
                         query,
                     );
                 }),
-                t!("select2_hint_producer_ref").as_str(),
-                Some(translations.clone()),
+                "",
                 None,
                 None,
                 None,
                 None,
                 None,
-            ),
+                None,
+            )
+            .with_translations_fn(select2_translations("select2_hint_producer_ref")),
             search_signal_word_widget: EguiSelect2::new(
                 Arc::new(crate::api::signalword::load_suggestions),
-                t!("select2_hint_signal_word").as_str(),
-                Some(translations.clone()),
+                "",
                 None,
                 None,
                 None,
                 None,
                 None,
-            ),
+                None,
+            )
+            .with_translations_fn(select2_translations("select2_hint_signal_word")),
             search_category_widget: EguiSelect2::new(
                 Arc::new(crate::api::category::load_suggestions),
-                t!("select2_hint_category").as_str(),
-                Some(translations.clone()),
+                "",
                 None,
                 None,
                 None,
                 None,
                 None,
-            ),
+                None,
+            )
+            .with_translations_fn(select2_translations("select2_hint_category")),
             search_cas_number_widget: EguiSelect2::new(
                 Arc::new(crate::api::casnumber::load_suggestions),
-                t!("select2_hint_cas_number").as_str(),
-                Some(translations.clone()),
+                "",
                 None,
                 None,
                 None,
                 None,
                 None,
-            ),
+                None,
+            )
+            .with_translations_fn(select2_translations("select2_hint_cas_number")),
             search_empirical_formula_widget: EguiSelect2::new(
                 Arc::new(crate::api::empiricalformula::load_suggestions),
-                t!("select2_hint_empirical_formula").as_str(),
-                Some(translations.clone()),
+                "",
                 None,
                 None,
                 None,
                 None,
                 None,
-            ),
+                None,
+            )
+            .with_translations_fn(select2_translations("select2_hint_empirical_formula")),
             search_hazard_statement_widget: EguiSelect2::new(
                 Arc::new(crate::api::hazardstatement::load_suggestions),
-                t!("select2_hint_hazard_statement").as_str(),
-                Some(translations.clone()),
+                "",
                 None,
                 None,
                 None,
                 None,
                 None,
-            ),
+                None,
+            )
+            .with_translations_fn(select2_translations("select2_hint_hazard_statement")),
             search_precautionary_statement_widget: EguiSelect2::new(
                 Arc::new(crate::api::precautionarystatement::load_suggestions),
-                t!("select2_hint_precautionary_statement").as_str(),
-                Some(translations.clone()),
+                "",
                 None,
                 None,
                 None,
                 None,
                 None,
-            ),
-            search_symbol_widget: symbol_select(
-                translations.clone(),
-                egui_select2::select2::Configuration::default(),
-            ),
+                None,
+            )
+            .with_translations_fn(select2_translations("select2_hint_precautionary_statement")),
+            search_symbol_widget: symbol_select(egui_select2::select2::Configuration::default()),
             search_tag_widget: EguiSelect2::new(
                 Arc::new(crate::api::tag::load_suggestions),
-                t!("select2_hint_tag").as_str(),
-                Some(translations.clone()),
+                "",
                 None,
                 None,
                 None,
                 None,
                 None,
-            ),
+                None,
+            )
+            .with_translations_fn(select2_translations("select2_hint_tag")),
 
             is_expanded: false,
             search_offset: 0,

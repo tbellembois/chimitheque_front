@@ -1,6 +1,7 @@
 //! Create entity form, also to update one.
+use crate::ui::forms::select2_translations;
 use chimitheque_types::{entity::Entity, person::Person};
-use egui::{Response, TextBuffer};
+use egui::Response;
 use egui_phosphor::regular as icons;
 use egui_select2::select2::{Configuration, EguiSelect2, SelectItem};
 use egui_taffy::{TuiBuilderLogic, tui};
@@ -89,17 +90,6 @@ impl CreateEntityForm {
 
     #[must_use]
     pub fn new() -> Self {
-        let translations = egui_select2::select2::Translations {
-            loading: t!("select2_loading").to_string(),
-            no_results: t!("select2_no_results").to_string(),
-            add: t!("select2_add").to_string(),
-            new: t!("select2_new").to_string(),
-            remove: t!("select2_remove").to_string(),
-            load_more: t!("select2_load_more").to_string(),
-            multi_valued: t!("select2_multi_valued").to_string(),
-            ..Default::default()
-        };
-
         // We can not set selected_layout as when new is called statics (in config.rs) have not been initialized yet.
         CreateEntityForm {
             update_entity_id: None,
@@ -116,8 +106,8 @@ impl CreateEntityForm {
                         query,
                     );
                 }),
-                t!("select2_hint_managers").as_str(),
-                Some(translations),
+                "",
+                None,
                 None,
                 None,
                 None,
@@ -127,7 +117,8 @@ impl CreateEntityForm {
                     ..Default::default()
                 }),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_managers")),
 
             entity_error: None,
         }

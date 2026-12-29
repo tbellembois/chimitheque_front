@@ -1,6 +1,7 @@
 //! Create store location form, also to update one or to add a child to one.
+use crate::ui::forms::select2_translations;
 use chimitheque_types::{entity::Entity, storelocation::StoreLocation};
-use egui::{Color32, Response, TextBuffer};
+use egui::{Color32, Response};
 use egui_phosphor::regular as icons;
 use egui_select2::select2::{Configuration, EguiSelect2, SelectItem};
 use egui_taffy::{TuiBuilderLogic, tui};
@@ -162,16 +163,6 @@ impl CreateStoreLocationForm {
 
     #[must_use]
     pub fn new() -> Self {
-        let translations = egui_select2::select2::Translations {
-            loading: t!("select2_loading").to_string(),
-            no_results: t!("select2_no_results").to_string(),
-            add: t!("select2_add").to_string(),
-            new: t!("select2_new").to_string(),
-            remove: t!("select2_remove").to_string(),
-            load_more: t!("select2_load_more").to_string(),
-            multi_valued: t!("select2_multi_valued").to_string(),
-            ..Default::default()
-        };
         // Both selects take a single existing item.
         let configuration = || Configuration {
             multiple: false,
@@ -188,19 +179,20 @@ impl CreateStoreLocationForm {
             create_store_location_color: None,
             create_store_location_entity_widget: EguiSelect2::new(
                 Arc::new(crate::api::entity::load_suggestions),
-                t!("select2_hint_entity").as_str(),
-                Some(translations.clone()),
+                "",
+                None,
                 None,
                 None,
                 None,
                 Some(configuration()),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_entity")),
             // Enabled, with its loader, once an entity is selected.
             create_store_location_parent_widget: EguiSelect2::new(
                 Arc::new(|_, _, _, _| ()),
-                t!("select2_hint_parent_store_location").as_str(),
-                Some(translations),
+                "",
+                None,
                 None,
                 None,
                 None,
@@ -209,7 +201,8 @@ impl CreateStoreLocationForm {
                     ..configuration()
                 }),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_parent_store_location")),
             create_store_location_parent_entity_id: None,
 
             store_location_error: None,

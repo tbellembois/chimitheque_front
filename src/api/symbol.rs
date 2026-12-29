@@ -1,10 +1,9 @@
-use crate::{elog, keycloak::get_token};
+use crate::{elog, keycloak::get_token, ui::forms::select2_translations};
 use chimitheque_types::{requestfilter::RequestFilter, symbol::Symbol};
 use egui::{ImageSource, Response, Ui, Vec2};
 use egui_select2::select2::{
-    Configuration, EguiSelect2, SelectItem, SelectItems, SharedSelect2Items, Translations,
+    Configuration, EguiSelect2, SelectItem, SelectItems, SharedSelect2Items,
 };
-use rust_i18n::t;
 use std::sync::Arc;
 
 fn build_request(request_filter: &RequestFilter) -> ehttp::Request {
@@ -55,20 +54,21 @@ pub fn format_suggestion(ui: &mut Ui, selected: bool, select_item: &SelectItem) 
     )
 }
 
-/// A select of symbols with `translations` and `configuration`, showing
-/// their pictograms in the drop down and in the selected chips.
+/// A select of symbols with `configuration`, showing their pictograms in the
+/// drop down and in the selected chips.
 #[must_use]
-pub fn symbol_select(translations: Translations, configuration: Configuration) -> EguiSelect2 {
+pub fn symbol_select(configuration: Configuration) -> EguiSelect2 {
     let mut select = EguiSelect2::new(
         Arc::new(load_suggestions),
-        &t!("select2_hint_symbol"),
-        Some(translations),
+        "",
+        None,
         Some(Box::new(format_suggestion)),
         None,
         None,
         Some(configuration),
         None,
-    );
+    )
+    .with_translations_fn(select2_translations("select2_hint_symbol"));
     select.selected_item_image = Some(Box::new(|select_item| Some(pictogram(select_item))));
     select
 }

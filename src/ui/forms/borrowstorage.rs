@@ -1,5 +1,5 @@
 //! Borrow storage form, shown in a modal dialog.
-use egui::TextBuffer;
+use crate::ui::forms::select2_translations;
 use egui_phosphor::regular as icons;
 use egui_select2::select2::{Configuration, EguiSelect2};
 use elegance::{Accent, Button, Modal};
@@ -34,17 +34,8 @@ impl BorrowStorageForm {
             // by `open`.
             borrow_storage_borrower_widget: EguiSelect2::new(
                 Arc::new(|_, _, _, _| ()),
-                t!("select2_hint_borrower").as_str(),
-                Some(egui_select2::select2::Translations {
-                    loading: t!("select2_loading").to_string(),
-                    no_results: t!("select2_no_results").to_string(),
-                    add: t!("select2_add").to_string(),
-                    new: t!("select2_new").to_string(),
-                    remove: t!("select2_remove").to_string(),
-                    load_more: t!("select2_load_more").to_string(),
-                    multi_valued: t!("select2_multi_valued").to_string(),
-                    ..Default::default()
-                }),
+                "",
+                None,
                 None,
                 None,
                 None,
@@ -54,7 +45,8 @@ impl BorrowStorageForm {
                     ..Default::default()
                 }),
                 None,
-            ),
+            )
+            .with_translations_fn(select2_translations("select2_hint_borrower")),
             borrow_storage_comment: String::new(),
             borrower_error: None,
         }
