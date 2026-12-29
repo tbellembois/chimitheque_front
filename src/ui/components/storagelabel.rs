@@ -89,7 +89,7 @@ pub fn render_storage_label(app: &mut App, ui: &mut egui::Ui, storage: &Storage)
             // first column, under the toggle button, is left empty.
             tui(ui, ui.scope_id().with(("storage_label_grid", storage_id)))
                 .reserve_available_width()
-                .style(card_summary_grid_style(&[1.0, 2.0, 1.0, 1.0]))
+                .style(card_summary_grid_style(&[1.0, 1.5, 1.0, 1.5]))
                 .show(|tui| {
                     if let Some(storage_batch_number) = &storage.storage_batch_number
                         && !storage_batch_number.is_empty()
@@ -104,28 +104,39 @@ pub fn render_storage_label(app: &mut App, ui: &mut egui::Ui, storage: &Storage)
                     }
 
                     tui.style(card_summary_grid_cell(1, 3)).ui(|ui| {
-                        ui.label(storage.store_location.store_location_name.as_str());
+                        ui.add(
+                            egui::Label::new(storage.store_location.store_location_name.as_str())
+                                .truncate(),
+                        );
                     });
 
                     if let Some(quantity) = storage.storage_quantity {
                         tui.style(card_summary_grid_cell(1, 4)).ui(|ui| {
-                            ui.label(format!(
-                                "{} {}",
-                                quantity,
-                                storage
-                                    .unit_quantity
-                                    .as_ref()
-                                    .map_or("", |unit| unit.unit_label.as_str())
-                            ));
+                            ui.add(
+                                egui::Label::new(format!(
+                                    "{} {}",
+                                    quantity,
+                                    storage
+                                        .unit_quantity
+                                        .as_ref()
+                                        .map_or("", |unit| unit.unit_label.as_str())
+                                ))
+                                .truncate(),
+                            );
                         });
                     }
 
+                    // On a single line, truncated rather than wrapped: egui_taffy
+                    // measures a wrapped label as narrow as its longest word.
                     tui.style(card_summary_grid_cell(1, 5)).ui(|ui| {
-                        ui.label(
-                            storage
-                                .storage_modification_date
-                                .format(t!("date_format").as_str())
-                                .to_string(),
+                        ui.add(
+                            egui::Label::new(
+                                storage
+                                    .storage_modification_date
+                                    .format(t!("date_format").as_str())
+                                    .to_string(),
+                            )
+                            .truncate(),
                         );
                     });
                 });

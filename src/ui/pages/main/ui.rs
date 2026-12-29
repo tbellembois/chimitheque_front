@@ -169,6 +169,8 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
                     match app.state.active_tab {
                         0 => {
                             app.search_form.is_expanded = false;
+                            // All the bookmarks, whatever the earlier search.
+                            app.search_form.reset_filters();
                             app.search_form.reset_pagination();
                             app.state.action.push_back(Action::GetProducts(false));
                             app.state.active_page = Page::BookmarkList;
