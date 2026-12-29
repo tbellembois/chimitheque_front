@@ -8,6 +8,7 @@ pub(crate) mod inchi;
 pub(crate) mod inchikey;
 pub(crate) mod linearformula;
 pub(crate) mod name;
+pub(crate) mod person;
 pub(crate) mod producerref;
 pub(crate) mod product;
 pub(crate) mod smiles;

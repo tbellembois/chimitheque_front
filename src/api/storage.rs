@@ -2,7 +2,7 @@ use crate::{
     elog,
     error::apperror::AppError,
     keycloak::get_token,
-    types::{SharedStorageAndCountList, SharedStorageIds, SharedString},
+    types::{SharedStorageAndCountList, SharedStorageIds},
 };
 use chimitheque_types::{requestfilter::RequestFilter, storage::Storage};
 use wasm_rs_shared_channel::spsc::Sender;
@@ -20,76 +20,6 @@ fn build_request(request_filter: &RequestFilter) -> ehttp::Request {
         ),
         ("Content-Type", "application/json; charset=UTF-8;"),
     ]))
-}
-
-fn build_export_request(request_filter: &RequestFilter) -> ehttp::Request {
-    ehttp::Request::get(format!(
-        "{}{}exportstorages{request_filter}",
-        crate::config::BACKEND_BASE_URL.as_str(),
-        crate::config::BACKEND_PATH.as_str(),
-    ))
-    .with_headers(ehttp::Headers::new(&[
-        (
-            "Authorization",
-            format!("Bearer {}", get_token().unwrap_or_default()).as_str(),
-        ),
-        ("Content-Type", "application/json; charset=UTF-8;"),
-    ]))
-}
-
-pub fn export_storages(
-    request_filter: &RequestFilter,
-    shared_maybe_string: SharedString,
-    channel_sender: Sender<i32>,
-) {
-    let mut request_filter = request_filter.clone();
-    request_filter.offset = None;
-    request_filter.limit = None;
-    let request = build_export_request(&request_filter);
-
-    let _ = channel_sender.send(&1_i32);
-
-    elog!(info, "exporting storages");
-
-    ehttp::fetch(request, move |mayerr_response| {
-        match mayerr_response {
-            Ok(response) => {
-                // Acquire lock on current storages.
-                let mut maybe_string = match shared_maybe_string.lock() {
-                    Ok(locked) => locked,
-                    Err(e) => {
-                        elog!(error, format!("{e}"));
-                        return;
-                    }
-                };
-
-                match match response.status {
-                    200 => response
-                        .text()
-                        .map(std::string::ToString::to_string)
-                        .ok_or(AppError::UnexpectedEmptyResponse),
-                    _ => Err(AppError::NotOkHTTPResponse(response.text().map_or_else(
-                        || response.status.to_string(),
-                        std::string::ToString::to_string,
-                    ))),
-                } {
-                    Ok(response_string) => {
-                        *maybe_string = Some(response_string);
-                    }
-                    Err(e) => {
-                        elog!(error, format!("{e}"));
-                    }
-                }
-            }
-            Err(e) => {
-                elog!(error, e.clone());
-            }
-        }
-
-        let _ = channel_sender.send(&(-1_i32));
-
-        elog!(info, "exporting storages \u{E06C} done".to_string());
-    });
 }
 
 pub fn get_storages(

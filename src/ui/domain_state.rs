@@ -22,6 +22,8 @@ pub struct ProductState {
     pub stock: SharedStock,
     /// Name of the product of `stock`.
     pub stock_product_name: String,
+    /// CSV export of the products, downloaded once the backend sent it.
+    pub export_products: SharedString,
 }
 
 /// State for the storage list page.
@@ -59,9 +61,6 @@ pub struct StoreLocationState {
     /// Store location to delete, with its name, waiting for the user to
     /// confirm it.
     pub delete_store_location: Option<(u64, String)>,
-    /// Ids of the store locations whose action buttons are shown: hidden by
-    /// default, as each button asks the backend for its permission.
-    pub store_location_actions_shown: Vec<u64>,
     /// Entity, with its name, the store locations are limited to.
     pub filter_entity: Option<(u64, String)>,
 }
@@ -79,9 +78,8 @@ pub struct EntityState {
     pub changed_entity_id: SharedChangedItemId,
     /// Entity to delete, with its name, waiting for the user to confirm it.
     pub delete_entity: Option<(u64, String)>,
-    /// Ids of the entities whose action buttons are shown: hidden by
-    /// default, as each button asks the backend for its permission.
-    pub entity_actions_shown: Vec<u64>,
+    /// Person, with their email, the entities are limited to.
+    pub filter_person: Option<(u64, String)>,
 }
 
 /// State for the people list page.
@@ -94,6 +92,12 @@ pub struct PeopleState {
     pub search_person_action_triggered: bool,
     /// Entity, with its name, the people are limited to.
     pub filter_entity: Option<(u64, String)>,
+    /// Id of the person the backend just created, updated or deleted, taken
+    /// by the application to reload the people.
+    pub changed_person_id: SharedChangedItemId,
+    /// Person to delete, with their email, waiting for the user to confirm
+    /// it.
+    pub delete_person: Option<(u64, String)>,
 }
 
 /// State for the `PubChem` search page.

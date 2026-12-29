@@ -11,11 +11,6 @@ use egui_taffy::{
 
 use crate::types::GenericOrder;
 
-/// The width of the actions column of a list table.
-pub const LIST_TABLE_ACTIONS_WIDTH: f32 = 120.0;
-/// The width of the actions column of a list table whose actions are behind
-/// a toggle button: the toggle and 4 small action buttons.
-pub const LIST_TABLE_TOGGLED_ACTIONS_WIDTH: f32 = LIST_TABLE_ACTIONS_WIDTH + 50.0;
 /// The horizontal gap between the columns of a list table.
 const LIST_TABLE_COLUMN_GAP: f32 = 20.0;
 /// The space around the content of a list table row.

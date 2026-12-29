@@ -2,45 +2,25 @@ use crate::{
     ui::{
         app::App,
         components::{
-            listsearch::{entity_filter_chip, list_search_bar},
-            listtable::{
-                LIST_TABLE_ACTIONS_WIDTH, list_table_header, list_table_rows, sort_header_cell,
-            },
-            toolbar::toolbar,
+            confirmdelete::confirm_delete,
+            listsearch::{list_filter_chip, list_search_bar},
+            listtable::{list_table_header, list_table_rows, sort_header_cell},
         },
-        state::Action,
+        state::{Action, Page},
     },
     utils::first_char,
 };
-use chimitheque_types::entity::Entity;
+use chimitheque_types::{entity::Entity, permission::ProtectedItem};
 use egui::RichText;
 use egui_phosphor::regular as icons;
 use egui_taffy::{
     TuiBuilderLogic,
-    taffy::prelude::{flex, length},
+    taffy::prelude::{flex, percent},
 };
-use elegance::{Button, ButtonSize};
+use elegance::{Accent, Button};
 use rust_i18n::t;
 
 pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-    toolbar(ui, "people_toolbar", |tui| {
-        if app.has_permission(
-            &chimitheque_types::permission::ProtectedItem::People,
-            None,
-            &ehttp::Method::POST,
-            &app.permissions.clone(),
-        ) && tui.ui(|ui| {
-            ui.add(
-                Button::icon_text(
-                    first_char(icons::MAGIC_WAND),
-                    t!("person_create").to_string(),
-                )
-                .size(ButtonSize::Medium),
-            )
-            .clicked()
-        }) {}
-    });
-
     if let Ok(maybe_people_and_count) = app.get_people_and_count()
         && let Some((people, count)) = maybe_people_and_count
     {
@@ -51,18 +31,24 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
             &mut app.people_state.search_person,
             &mut app.people_state.search_person_last_edit,
             &mut app.people_state.search_person_action_triggered,
-        ) {
+            // The people are created by the backend, at their first login.
+            None,
+        )
+        .fetch
+        {
             app.state.action.push_back(Action::GetPeople);
         }
 
-        if entity_filter_chip(ui, &mut app.people_state.filter_entity) {
+        if list_filter_chip(ui, &mut app.people_state.filter_entity, |entity| {
+            t!("list_filter_entity", entity = entity).to_string()
+        }) {
             app.state.action.push_back(Action::GetPeople);
         }
 
         ui.add_space(20.0);
 
         // The email and entities, and the actions.
-        let columns = [flex(1.0), length(LIST_TABLE_ACTIONS_WIDTH)];
+        let columns = [flex(1.0), percent(0.4)];
 
         list_table_header(ui, "people_header", &columns, |tui| {
             if sort_header_cell(tui, &t!("person_name"), &mut app.people_state.people_order) {
@@ -82,10 +68,111 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                 );
             });
 
+            // The actions, at the right as in the product cards, on more
+            // lines when they do not fit, from right to left: delete, show
+            // the entities and edit, each if the connected user may do it.
+            // The backend does not allow deleting nor editing yourself, a
+            // manager or an admin.
+            let person_id = person.person_id;
+            let permissions = app.permissions.clone();
             tui.ui(|ui| {
-                ui.label("todo");
+                ui.with_layout(
+                    egui::Layout::right_to_left(egui::Align::Center).with_main_wrap(true),
+                    |ui| {
+                        if let Some(person_id) = person_id
+                            && app.has_permission(
+                                &ProtectedItem::People,
+                                Some(person_id),
+                                &ehttp::Method::DELETE,
+                                &permissions,
+                            )
+                            && ui
+                                .add(
+                                    Button::icon_text(
+                                        first_char(icons::TRASH),
+                                        t!("person_action_delete").to_string(),
+                                    )
+                                    .outline()
+                                    .accent(Accent::Red),
+                                )
+                                .clicked()
+                        {
+                            app.people_state.delete_person =
+                                Some((person_id, person.person_email.clone()));
+                        }
+
+                        // Their entities, with the person filter of the
+                        // entity list, where it can be removed.
+                        if let Some(person_id) = person_id
+                            && person
+                                .entities
+                                .as_ref()
+                                .is_some_and(|entities| !entities.is_empty())
+                            && app.has_permission(
+                                &ProtectedItem::Entities,
+                                None,
+                                &ehttp::Method::GET,
+                                &permissions,
+                            )
+                            && ui
+                                .add(
+                                    Button::icon_text(
+                                        first_char(icons::BUILDINGS),
+                                        t!("person_action_entities").to_string(),
+                                    )
+                                    .outline()
+                                    .accent(Accent::Blue),
+                                )
+                                .clicked()
+                        {
+                            app.entity_state.filter_person =
+                                Some((person_id, person.person_email.clone()));
+                            app.state.action.push_back(Action::GetEntities);
+                            app.state.active_page = Page::EntityList;
+                        }
+
+                        if person_id.is_some()
+                            && app.has_permission(
+                                &ProtectedItem::People,
+                                person_id,
+                                &ehttp::Method::PUT,
+                                &permissions,
+                            )
+                            && ui
+                                .add(
+                                    Button::icon_text(
+                                        first_char(icons::PENCIL),
+                                        t!("person_action_edit").to_string(),
+                                    )
+                                    .outline()
+                                    .accent(Accent::Blue),
+                                )
+                                .clicked()
+                        {
+                            app.update_person_form.fill(&person);
+                            app.state.active_page = Page::PersonUpdate;
+                        }
+                    },
+                );
             });
         });
+    }
+
+    // The person to delete, once the user confirms it.
+    let message = app
+        .people_state
+        .delete_person
+        .as_ref()
+        .map(|(_, email)| t!("person_delete_confirm", person = email).to_string())
+        .unwrap_or_default();
+    if let Some(person_id) = confirm_delete(
+        ui,
+        "delete_person",
+        &mut app.people_state.delete_person,
+        &t!("person_delete_title"),
+        &message,
+    ) {
+        app.state.action.push_back(Action::DeletePerson(person_id));
     }
 }
 

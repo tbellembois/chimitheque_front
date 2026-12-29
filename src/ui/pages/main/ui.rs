@@ -306,6 +306,12 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
                 let state = &mut app.state;
                 app.create_entity_form.render(ui, state);
             }
+            // The form was filled in with the person to update when their
+            // button was clicked.
+            Page::PersonUpdate => {
+                let state = &mut app.state;
+                app.update_person_form.render(ui, state);
+            }
             Page::StorelocationCreate => {
                 let state = &mut app.state;
                 app.create_store_location_form.render(ui, state);

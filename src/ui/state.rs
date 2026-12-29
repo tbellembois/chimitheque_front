@@ -18,6 +18,7 @@ pub enum Page {
     StorelocationCreate,
     EntityList,
     EntityCreate,
+    PersonUpdate,
     Pubchem,
     PeopleList,
 }
@@ -63,6 +64,9 @@ pub enum Action {
     /// Creates the entity, or updates it when it has an id.
     SaveEntity(Box<chimitheque_types::entity::Entity>),
     DeleteEntity(u64),
+    /// Creates the person, or updates them when they have an id.
+    SavePerson(Box<chimitheque_types::person::Person>),
+    DeletePerson(u64),
     /// Lends the storage to the borrower, or returns it when it is borrowed.
     ToggleBorrowing {
         storage_id: u64,
@@ -116,7 +120,7 @@ impl Page {
             Page::Pubchem => 3,
             Page::StorelocationList | Page::StorelocationCreate => 4,
             Page::EntityList | Page::EntityCreate => 5,
-            Page::PeopleList => 6,
+            Page::PeopleList | Page::PersonUpdate => 6,
         }
     }
 }

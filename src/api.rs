@@ -1,4 +1,10 @@
-use crate::{elog, error::apperror::AppError, keycloak::get_token, types::SharedChangedItemId};
+use crate::{
+    elog,
+    error::apperror::AppError,
+    keycloak::get_token,
+    types::{SharedChangedItemId, SharedString},
+};
+use chimitheque_types::requestfilter::RequestFilter;
 use wasm_rs_shared_channel::spsc::Sender;
 
 /// The URL of the backend `path`, e.g. `entities/1`.
@@ -71,6 +77,53 @@ pub(crate) fn save_item(
         let _ = channel_sender.send(&(-1_i32));
 
         elog!(info, format!("{verb} {path} {name} \u{E06C} done"));
+    });
+}
+
+/// Asks the backend endpoint `path` (e.g. `exportproducts`) for the CSV
+/// export of all the items matching `request_filter`, whatever its offset and
+/// limit, and sets `shared_csv` to it.
+pub(crate) fn export_csv(
+    path: &'static str,
+    request_filter: &RequestFilter,
+    shared_csv: SharedString,
+    channel_sender: Sender<i32>,
+) {
+    let mut request_filter = request_filter.clone();
+    request_filter.offset = None;
+    request_filter.limit = None;
+    let (authorization, token) = authorization_header();
+    let request = ehttp::Request::get(backend_url(&format!("{path}{request_filter}")))
+        .with_headers(ehttp::Headers::new(&[(authorization, token.as_str())]));
+
+    let _ = channel_sender.send(&1_i32);
+
+    elog!(info, format!("exporting {path}"));
+
+    ehttp::fetch(request, move |mayerr_response| {
+        match mayerr_response {
+            Ok(response) => match match response.status {
+                200 => response
+                    .text()
+                    .map(std::string::ToString::to_string)
+                    .ok_or(AppError::UnexpectedEmptyResponse),
+                _ => Err(AppError::NotOkHTTPResponse(response.text().map_or_else(
+                    || response.status.to_string(),
+                    std::string::ToString::to_string,
+                ))),
+            } {
+                Ok(csv) => match shared_csv.lock() {
+                    Ok(mut maybe_csv) => *maybe_csv = Some(csv),
+                    Err(e) => elog!(error, format!("{e}")),
+                },
+                Err(e) => elog!(error, format!("{e}")),
+            },
+            Err(e) => elog!(error, e.clone()),
+        }
+
+        let _ = channel_sender.send(&(-1_i32));
+
+        elog!(info, format!("exporting {path} \u{E06C} done"));
     });
 }
 

@@ -5,14 +5,9 @@ use crate::{
     ui::{
         app::App,
         components::{
-            card::card_toggle,
             confirmdelete::confirm_delete,
-            listsearch::{entity_filter_chip, list_search_bar},
-            listtable::{
-                LIST_TABLE_TOGGLED_ACTIONS_WIDTH, list_table_header, list_table_rows,
-                sort_header_cell,
-            },
-            toolbar::toolbar,
+            listsearch::{list_filter_chip, list_search_bar},
+            listtable::{list_table_header, list_table_rows, sort_header_cell},
         },
         state::{Action, Page},
     },
@@ -23,66 +18,52 @@ use egui_phosphor::regular as icons;
 use egui_select2::select2::SelectItem;
 use egui_taffy::{
     TuiBuilderLogic,
-    taffy::prelude::{flex, length, percent},
+    taffy::prelude::{flex, percent},
 };
-use elegance::{Accent, Button, ButtonSize};
+use elegance::{Accent, Button};
 use rust_i18n::t;
 
 pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
     let hint_color = hint_color(ui);
 
-    toolbar(ui, "storelocations_toolbar", |tui| {
-        if app.has_permission(
-            &chimitheque_types::permission::ProtectedItem::StoreLocations,
-            None,
-            &ehttp::Method::POST,
-            &app.permissions.clone(),
-        ) && tui.ui(|ui| {
-            ui.add(
-                Button::icon_text(
-                    first_char(icons::MAGIC_WAND),
-                    t!("storelocation_create").to_string(),
-                )
-                .size(ButtonSize::Medium),
-            )
-            .clicked()
-        }) {
-            app.create_store_location_form.reset_form();
-            app.state.active_page = Page::StorelocationCreate;
-        }
-    });
-
-    ui.add_space(20.0);
-
     if let Ok(maybe_store_locations_and_count) = app.get_store_locations_and_count()
         && let Some((store_locations, count)) = maybe_store_locations_and_count
     {
+        let can_create = app.has_permission(
+            &ProtectedItem::StoreLocations,
+            None,
+            &ehttp::Method::POST,
+            &app.permissions.clone(),
+        );
         let state = &mut app.store_location_state;
 
-        if list_search_bar(
+        let search_bar = list_search_bar(
             ui,
             count,
             &t!("storelocation_search_hint"),
             &mut state.search_store_location,
             &mut state.search_store_location_last_edit,
             &mut state.search_store_location_action_triggered,
-        ) {
+            can_create.then(|| t!("storelocation_create")).as_deref(),
+        );
+        if search_bar.fetch {
             app.state.action.push_back(Action::GetStorelocations);
         }
+        if search_bar.create {
+            app.create_store_location_form.reset_form();
+            app.state.active_page = Page::StorelocationCreate;
+        }
 
-        if entity_filter_chip(ui, &mut state.filter_entity) {
+        if list_filter_chip(ui, &mut state.filter_entity, |entity| {
+            t!("list_filter_entity", entity = entity).to_string()
+        }) {
             app.state.action.push_back(Action::GetStorelocations);
         }
 
         ui.add_space(20.0);
 
         // The parent, the name, the entity, and the actions.
-        let columns = [
-            percent(0.25),
-            flex(1.0),
-            percent(0.2),
-            length(LIST_TABLE_TOGGLED_ACTIONS_WIDTH),
-        ];
+        let columns = [percent(0.2), flex(1.0), percent(0.15), percent(0.35)];
 
         list_table_header(ui, "storelocations_header", &columns, |tui| {
             for (order_by, label) in [
@@ -161,126 +142,116 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                     }
                 });
 
-                // The actions, behind a toggle button as in the product and
-                // storage cards, so that their permissions are asked only for
-                // the rows the user opens; each if the connected user may do
-                // it: edit, add a child, show the storages and delete. The
-                // backend only allows deleting a store location without
-                // storages nor children.
+                // The actions, at the right as in the product cards, on more
+                // lines when they do not fit, from right to left: delete, show the
+                // storages, add a child and edit, each if the connected user
+                // may do it. The backend only allows deleting a store
+                // location without storages nor children.
                 let store_location_id = store_location.store_location_id;
                 let permissions = app.permissions.clone();
                 tui.ui(|ui| {
-                    ui.horizontal(|ui| {
-                        let actions_shown =
-                            &mut app.store_location_state.store_location_actions_shown;
-                        let toggle_id = store_location_id.unwrap_or_default();
-                        card_toggle(ui, actions_shown, toggle_id);
-                        if !actions_shown.contains(&toggle_id) {
-                            return;
-                        }
-
-                        if app.has_permission(
-                            &ProtectedItem::StoreLocations,
-                            store_location_id,
-                            &ehttp::Method::PUT,
-                            &permissions,
-                        ) && ui
-                            .add(
-                                Button::icon(
-                                    first_char(icons::PENCIL),
-                                    t!("storelocation_action_edit").to_string(),
+                    ui.with_layout(
+                        egui::Layout::right_to_left(egui::Align::Center).with_main_wrap(true),
+                        |ui| {
+                            if let Some(store_location_id) = store_location_id
+                                && app.has_permission(
+                                    &ProtectedItem::StoreLocations,
+                                    Some(store_location_id),
+                                    &ehttp::Method::DELETE,
+                                    &permissions,
                                 )
-                                .outline()
-                                .accent(Accent::Blue)
-                                .size(ButtonSize::Small),
-                            )
-                            .clicked()
-                        {
-                            app.create_store_location_form.fill(&store_location, false);
-                            app.state.active_page = Page::StorelocationCreate;
-                        }
-
-                        if app.has_permission(
-                            &ProtectedItem::StoreLocations,
-                            None,
-                            &ehttp::Method::POST,
-                            &permissions,
-                        ) && ui
-                            .add(
-                                Button::icon(
-                                    first_char(icons::TREE_STRUCTURE),
-                                    t!("storelocation_action_add_child").to_string(),
-                                )
-                                .outline()
-                                .accent(Accent::Blue)
-                                .size(ButtonSize::Small),
-                            )
-                            .clicked()
-                        {
-                            app.create_store_location_form.fill(&store_location, true);
-                            app.state.active_page = Page::StorelocationCreate;
-                        }
-
-                        // Its storages, with the store location filter of the search
-                        // form, where it can be cleared.
-                        if store_location
-                            .store_location_nb_storages
-                            .is_some_and(|nb_storages| nb_storages > 0)
-                            && app.has_permission(
-                                &ProtectedItem::Storages,
-                                None,
-                                &ehttp::Method::GET,
-                                &permissions,
-                            )
-                            && ui
-                                .add(
-                                    Button::icon(
-                                        first_char(icons::PACKAGE),
-                                        t!("storelocation_action_storages").to_string(),
+                                && ui
+                                    .add(
+                                        Button::icon_text(
+                                            first_char(icons::TRASH),
+                                            t!("storelocation_action_delete").to_string(),
+                                        )
+                                        .outline()
+                                        .accent(Accent::Red),
                                     )
-                                    .outline()
-                                    .accent(Accent::Blue)
-                                    .size(ButtonSize::Small),
-                                )
-                                .clicked()
-                        {
-                            app.search_form.search_store_location_widget.selected =
-                                vec![SelectItem {
-                                    id: store_location_id,
-                                    label: store_location.store_location_name.clone(),
-                                }];
-                            app.search_form.search_product_id = None;
-                            app.search_form.search_offset = 0;
-                            app.storage_state.history_storage_id = None;
-                            app.state.action.push_back(Action::GetStorages(false));
-                            app.state.active_page = Page::StorageList;
-                        }
+                                    .clicked()
+                            {
+                                app.store_location_state.delete_store_location = Some((
+                                    store_location_id,
+                                    store_location.store_location_name.clone(),
+                                ));
+                            }
 
-                        if let Some(store_location_id) = store_location_id
-                            && app.has_permission(
+                            // Its storages, with the store location filter of the search
+                            // form, where it can be cleared.
+                            if store_location
+                                .store_location_nb_storages
+                                .is_some_and(|nb_storages| nb_storages > 0)
+                                && app.has_permission(
+                                    &ProtectedItem::Storages,
+                                    None,
+                                    &ehttp::Method::GET,
+                                    &permissions,
+                                )
+                                && ui
+                                    .add(
+                                        Button::icon_text(
+                                            first_char(icons::PACKAGE),
+                                            t!("storelocation_action_storages").to_string(),
+                                        )
+                                        .outline()
+                                        .accent(Accent::Blue),
+                                    )
+                                    .clicked()
+                            {
+                                app.search_form.search_store_location_widget.selected =
+                                    vec![SelectItem {
+                                        id: store_location_id,
+                                        label: store_location.store_location_name.clone(),
+                                    }];
+                                app.search_form.search_product_id = None;
+                                app.search_form.search_offset = 0;
+                                app.storage_state.history_storage_id = None;
+                                app.state.action.push_back(Action::GetStorages(false));
+                                app.state.active_page = Page::StorageList;
+                            }
+
+                            if app.has_permission(
                                 &ProtectedItem::StoreLocations,
-                                Some(store_location_id),
-                                &ehttp::Method::DELETE,
+                                None,
+                                &ehttp::Method::POST,
                                 &permissions,
-                            )
-                            && ui
+                            ) && ui
                                 .add(
-                                    Button::icon(
-                                        first_char(icons::TRASH),
-                                        t!("storelocation_action_delete").to_string(),
+                                    Button::icon_text(
+                                        first_char(icons::TREE_STRUCTURE),
+                                        t!("storelocation_action_add_child").to_string(),
                                     )
                                     .outline()
-                                    .accent(Accent::Red)
-                                    .size(ButtonSize::Small),
+                                    .accent(Accent::Blue),
                                 )
                                 .clicked()
-                        {
-                            app.store_location_state.delete_store_location = Some((
+                            {
+                                app.create_store_location_form.fill(&store_location, true);
+                                app.state.active_page = Page::StorelocationCreate;
+                            }
+
+                            if app.has_permission(
+                                &ProtectedItem::StoreLocations,
                                 store_location_id,
-                                store_location.store_location_name.clone(),
-                            ));
-                        }
-                    });
+                                &ehttp::Method::PUT,
+                                &permissions,
+                            ) && ui
+                                .add(
+                                    Button::icon_text(
+                                        first_char(icons::PENCIL),
+                                        t!("storelocation_action_edit").to_string(),
+                                    )
+                                    .outline()
+                                    .accent(Accent::Blue),
+                                )
+                                .clicked()
+                            {
+                                app.create_store_location_form.fill(&store_location, false);
+                                app.state.active_page = Page::StorelocationCreate;
+                            }
+                        },
+                    );
                 });
             },
         );
