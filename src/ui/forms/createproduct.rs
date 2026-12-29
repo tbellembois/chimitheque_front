@@ -1412,7 +1412,7 @@ impl CreateProductForm {
                                 ui.with_layout(
                                     egui::Layout::right_to_left(egui::Align::TOP),
                                     |ui| {
-                                        if ui.add(Button::icon_text(first_char(icons::MAGIC_WAND), t!("create_product_form_action_cancel").to_string()).size(ButtonSize::Large).accent(elegance::Accent::Red))
+                                        if ui.add(Button::icon_text(first_char(icons::X), t!("create_product_form_action_cancel").to_string()).outline().size(ButtonSize::Large))
                                         .clicked()
                                         {
                                             // Drop the product and go back to all the products.
@@ -1429,7 +1429,7 @@ impl CreateProductForm {
                                         } else {
                                             t!("create_product_form_action_create")
                                         };
-                                        if ui.add(Button::icon_text(first_char(icons::ERASER), save_label.to_string()).size(ButtonSize::Large))
+                                        if ui.add(Button::icon_text(first_char(icons::MAGIC_WAND), save_label.to_string()).accent(elegance::Accent::Green).size(ButtonSize::Large))
                                         .clicked()
                                         {
                                             match validators::product::validate(self.to_product()) {

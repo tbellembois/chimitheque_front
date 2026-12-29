@@ -213,8 +213,8 @@ impl CreateEntityForm {
                                     first_char(icons::X),
                                     t!("create_entity_form_action_cancel").to_string(),
                                 )
-                                .size(ButtonSize::Large)
-                                .accent(elegance::Accent::Red),
+                                .outline()
+                                .size(ButtonSize::Large),
                             )
                             .clicked()
                         {
@@ -233,6 +233,7 @@ impl CreateEntityForm {
                                     }
                                     .to_string(),
                                 )
+                                .accent(elegance::Accent::Green)
                                 .size(ButtonSize::Large),
                             )
                             .clicked()

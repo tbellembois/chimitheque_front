@@ -111,10 +111,14 @@ pub fn render_product_label(app: &mut App, ui: &mut egui::Ui, product: Product) 
                         &ehttp::Method::GET,
                         &app.permissions.clone(),
                     ) && ui
-                        .add(Button::icon_text(
-                            first_char(icons::PACKAGE),
-                            t!("product_label_action_storages").to_string(),
-                        ))
+                        .add(
+                            Button::icon_text(
+                                first_char(icons::PACKAGE),
+                                t!("product_label_action_storages").to_string(),
+                            )
+                            .outline()
+                            .accent(Accent::Blue),
+                        )
                         .clicked()
                     {
                         // Show the storages of the product.
@@ -131,10 +135,14 @@ pub fn render_product_label(app: &mut App, ui: &mut egui::Ui, product: Product) 
                         &ehttp::Method::POST,
                         &app.permissions.clone(),
                     ) && ui
-                        .add(Button::icon_text(
-                            first_char(icons::BOX_ARROW_DOWN),
-                            t!("product_label_action_store").to_string(),
-                        ))
+                        .add(
+                            Button::icon_text(
+                                first_char(icons::BOX_ARROW_DOWN),
+                                t!("product_label_action_store").to_string(),
+                            )
+                            .outline()
+                            .accent(Accent::Blue),
+                        )
                         .clicked()
                     {
                         app.create_storage_form.reset_form();
@@ -149,10 +157,14 @@ pub fn render_product_label(app: &mut App, ui: &mut egui::Ui, product: Product) 
                         &ehttp::Method::PUT,
                         &app.permissions.clone(),
                     ) && ui
-                        .add(Button::icon_text(
-                            first_char(icons::PENCIL),
-                            t!("product_label_action_edit").to_string(),
-                        ))
+                        .add(
+                            Button::icon_text(
+                                first_char(icons::PENCIL),
+                                t!("product_label_action_edit").to_string(),
+                            )
+                            .outline()
+                            .accent(Accent::Blue),
+                        )
                         .clicked()
                     {
                         app.create_product_form.fill_from_product(&product);
@@ -161,25 +173,26 @@ pub fn render_product_label(app: &mut App, ui: &mut egui::Ui, product: Product) 
 
                     // Anyone who reads the products may bookmark one. The
                     // button of a bookmarked product removes its bookmark.
-                    let (bookmark_label, bookmark_accent) = if product.product_has_bookmark {
-                        (t!("product_label_action_unbookmark"), Accent::Amber)
+                    let bookmark_button = if product.product_has_bookmark {
+                        Button::icon_text(
+                            first_char(icons::BOOKMARK),
+                            t!("product_label_action_unbookmark").to_string(),
+                        )
+                        .accent(Accent::Amber)
                     } else {
-                        (t!("product_label_action_bookmark"), Accent::Blue)
+                        Button::icon_text(
+                            first_char(icons::BOOKMARK),
+                            t!("product_label_action_bookmark").to_string(),
+                        )
+                        .outline()
+                        .accent(Accent::Blue)
                     };
                     if app.has_permission(
                         &chimitheque_types::permission::ProtectedItem::Bookmarks,
                         None,
                         &ehttp::Method::PUT,
                         &app.permissions.clone(),
-                    ) && ui
-                        .add(
-                            Button::icon_text(
-                                first_char(icons::BOOKMARK),
-                                bookmark_label.to_string(),
-                            )
-                            .accent(bookmark_accent),
-                        )
-                        .clicked()
+                    ) && ui.add(bookmark_button).clicked()
                     {
                         app.state
                             .action
@@ -192,10 +205,14 @@ pub fn render_product_label(app: &mut App, ui: &mut egui::Ui, product: Product) 
                         &ehttp::Method::GET,
                         &app.permissions.clone(),
                     ) && ui
-                        .add(Button::icon_text(
-                            first_char(icons::STACK),
-                            t!("product_label_action_stock").to_string(),
-                        ))
+                        .add(
+                            Button::icon_text(
+                                first_char(icons::STACK),
+                                t!("product_label_action_stock").to_string(),
+                            )
+                            .outline()
+                            .accent(Accent::Blue),
+                        )
                         .clicked()
                     {
                         app.product_state

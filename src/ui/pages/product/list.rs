@@ -1,6 +1,6 @@
 use egui_phosphor::regular as icons;
 use egui_taffy::TuiBuilderLogic;
-use elegance::{Accent, Button, ButtonSize, Modal};
+use elegance::{Button, ButtonSize, Modal};
 use rust_i18n::t;
 
 use crate::{
@@ -47,6 +47,8 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                 if tui.ui(|ui| {
                     ui.add(
                         Button::icon_text(first_char(icons::EXPORT), t!("export").to_string())
+                            .outline()
+                            .accent(elegance::Accent::Blue)
                             .size(ButtonSize::Medium),
                     )
                     .clicked()
@@ -89,7 +91,8 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                                 first_char(icons::ARROWS_OUT),
                                 t!("search_form_expand").to_string(),
                             )
-                            .accent(Accent::Green)
+                            .outline()
+                            .accent(elegance::Accent::Blue)
                             .size(ButtonSize::Medium),
                         )
                         .clicked()
@@ -105,7 +108,8 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                                 first_char(icons::ERASER),
                                 t!("search_form_action_reset_filter").to_string(),
                             )
-                            .accent(Accent::Green)
+                            .outline()
+                            .accent(elegance::Accent::Blue)
                             .size(ButtonSize::Medium),
                         )
                         .clicked()

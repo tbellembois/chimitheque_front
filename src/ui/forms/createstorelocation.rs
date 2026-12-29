@@ -297,10 +297,10 @@ impl CreateStoreLocationForm {
                                         if let Some(color) = self.create_store_location_color.as_mut() {
                                             ui.add(ColorPicker::new("create_store_location_color", color).alpha(false));
                                             clear = ui
-                                                .add(Button::icon(first_char(icons::X), t!("create_store_location_form_clear_color").to_string()).size(ButtonSize::Small))
+                                                .add(Button::icon(first_char(icons::X), t!("create_store_location_form_clear_color").to_string()).outline().accent(elegance::Accent::Blue).size(ButtonSize::Small))
                                                 .clicked();
                                         } else if ui
-                                            .add(Button::icon_text(first_char(icons::PAINT_BUCKET), t!("create_store_location_form_set_color").to_string()).size(ButtonSize::Small))
+                                            .add(Button::icon_text(first_char(icons::PAINT_BUCKET), t!("create_store_location_form_set_color").to_string()).outline().accent(elegance::Accent::Blue).size(ButtonSize::Small))
                                             .clicked()
                                         {
                                             self.create_store_location_color = Some(Color32::GRAY);
@@ -322,9 +322,7 @@ impl CreateStoreLocationForm {
                                 Button::icon_text(
                                     first_char(icons::X),
                                     t!("create_store_location_form_action_cancel").to_string(),
-                                )
-                                .size(ButtonSize::Large)
-                                .accent(elegance::Accent::Red),
+                                ).outline().size(ButtonSize::Large),
                             )
                             .clicked()
                         {
@@ -342,8 +340,7 @@ impl CreateStoreLocationForm {
                                         t!("create_store_location_form_action_create")
                                     }
                                     .to_string(),
-                                )
-                                .size(ButtonSize::Large),
+                                ).accent(elegance::Accent::Green).size(ButtonSize::Large),
                             )
                             .clicked()
                         {

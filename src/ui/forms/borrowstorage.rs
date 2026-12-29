@@ -133,10 +133,13 @@ impl BorrowStorageForm {
                     }
 
                     if ui
-                        .add(Button::icon_text(
-                            first_char(icons::X),
-                            t!("borrow_storage_form_action_cancel").to_string(),
-                        ))
+                        .add(
+                            Button::icon_text(
+                                first_char(icons::X),
+                                t!("borrow_storage_form_action_cancel").to_string(),
+                            )
+                            .outline(),
+                        )
                         .clicked()
                     {
                         self.borrow_storage = None;

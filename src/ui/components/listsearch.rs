@@ -40,6 +40,8 @@ pub fn list_search_bar(
                     first_char(icons::ERASER),
                     t!("search_form_action_reset_filter").to_string(),
                 )
+                .outline()
+                .accent(elegance::Accent::Blue)
                 .size(ButtonSize::Small),
             )
             .clicked()
@@ -86,8 +88,9 @@ pub fn entity_filter_chip(ui: &mut egui::Ui, filter: &mut Option<(u64, String)>)
                 first_char(icons::X),
                 t!("list_filter_entity", entity = entity_name).to_string(),
             )
-            .size(ButtonSize::Small)
-            .accent(elegance::Accent::Blue),
+            .outline()
+            .accent(elegance::Accent::Blue)
+            .size(ButtonSize::Small),
         )
         .on_hover_text(t!("list_filter_remove"))
         .clicked();

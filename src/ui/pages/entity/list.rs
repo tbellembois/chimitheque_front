@@ -155,6 +155,8 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                                 first_char(icons::PENCIL),
                                 t!("entity_action_edit").to_string(),
                             )
+                            .outline()
+                            .accent(Accent::Blue)
                             .size(ButtonSize::Small),
                         )
                         .clicked()
@@ -185,6 +187,8 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                                     first_char(icons::WAREHOUSE),
                                     t!("entity_action_store_locations").to_string(),
                                 )
+                                .outline()
+                                .accent(Accent::Blue)
                                 .size(ButtonSize::Small),
                             )
                             .clicked()
@@ -209,6 +213,8 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                                     first_char(icons::USERS),
                                     t!("entity_action_people").to_string(),
                                 )
+                                .outline()
+                                .accent(Accent::Blue)
                                 .size(ButtonSize::Small),
                             )
                             .clicked()
@@ -229,8 +235,9 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                                 first_char(icons::TRASH),
                                 t!("entity_action_delete").to_string(),
                             )
-                            .size(ButtonSize::Small)
-                            .accent(Accent::Red),
+                            .outline()
+                            .accent(Accent::Red)
+                            .size(ButtonSize::Small),
                         )
                         .clicked()
                     {

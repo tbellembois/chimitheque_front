@@ -31,7 +31,8 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                         first_char(icons::MAGNIFYING_GLASS),
                         t!("pubchem_action_search").to_string(),
                     )
-                    .size(ButtonSize::Small),
+                    .accent(elegance::Accent::Green)
+                    .size(ButtonSize::Medium),
                 )
                 .clicked()
             {
@@ -66,6 +67,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                         t!("search_pubchem_results_expand").to_string(),
                     )
                     .outline()
+                    .accent(elegance::Accent::Blue)
                     .size(ButtonSize::Small),
                 )
                 .clicked()

@@ -168,11 +168,18 @@ pub fn render_storage_label(app: &mut App, ui: &mut egui::Ui, storage: &Storage)
                                 &permissions,
                             )
                             && ui
-                                .add(Button::icon_text(
-                                    first_char(icons::CLOCK_COUNTER_CLOCKWISE),
-                                    t!("storage_label_action_history", count = storage.storage_hc)
+                                .add(
+                                    Button::icon_text(
+                                        first_char(icons::CLOCK_COUNTER_CLOCKWISE),
+                                        t!(
+                                            "storage_label_action_history",
+                                            count = storage.storage_hc
+                                        )
                                         .to_string(),
-                                ))
+                                    )
+                                    .outline()
+                                    .accent(Accent::Blue),
+                                )
                                 .clicked()
                         {
                             app.storage_state.history_storage_id = Some(storage_id);
@@ -192,6 +199,7 @@ pub fn render_storage_label(app: &mut App, ui: &mut egui::Ui, storage: &Storage)
                                     first_char(icons::TRASH),
                                     t!("storage_label_action_delete").to_string(),
                                 )
+                                .outline()
                                 .accent(Accent::Red),
                             )
                             .clicked()
@@ -212,7 +220,7 @@ pub fn render_storage_label(app: &mut App, ui: &mut egui::Ui, storage: &Storage)
                                 (
                                     icons::ARCHIVE,
                                     t!("storage_label_action_archive"),
-                                    Accent::Blue,
+                                    Accent::Amber,
                                 )
                             };
                         if app.has_permission(
@@ -269,10 +277,14 @@ pub fn render_storage_label(app: &mut App, ui: &mut egui::Ui, storage: &Storage)
                             } else if !storage.storage_archive
                                 && !storage.storage_borrowed
                                 && ui
-                                    .add(Button::icon_text(
-                                        first_char(icons::HAND_ARROW_DOWN),
-                                        t!("storage_label_action_borrow").to_string(),
-                                    ))
+                                    .add(
+                                        Button::icon_text(
+                                            first_char(icons::HAND_ARROW_DOWN),
+                                            t!("storage_label_action_borrow").to_string(),
+                                        )
+                                        .outline()
+                                        .accent(Accent::Blue),
+                                    )
                                     .clicked()
                             {
                                 app.borrow_storage_form.open(
@@ -293,10 +305,14 @@ pub fn render_storage_label(app: &mut App, ui: &mut egui::Ui, storage: &Storage)
                             &ehttp::Method::POST,
                             &permissions,
                         ) && ui
-                            .add(Button::icon_text(
-                                first_char(icons::COPY),
-                                t!("storage_label_action_clone").to_string(),
-                            ))
+                            .add(
+                                Button::icon_text(
+                                    first_char(icons::COPY),
+                                    t!("storage_label_action_clone").to_string(),
+                                )
+                                .outline()
+                                .accent(Accent::Blue),
+                            )
                             .clicked()
                         {
                             app.create_storage_form.fill_from_storage(storage, true);
@@ -309,10 +325,14 @@ pub fn render_storage_label(app: &mut App, ui: &mut egui::Ui, storage: &Storage)
                             &ehttp::Method::PUT,
                             &permissions,
                         ) && ui
-                            .add(Button::icon_text(
-                                first_char(icons::PENCIL),
-                                t!("storage_label_action_edit").to_string(),
-                            ))
+                            .add(
+                                Button::icon_text(
+                                    first_char(icons::PENCIL),
+                                    t!("storage_label_action_edit").to_string(),
+                                )
+                                .outline()
+                                .accent(Accent::Blue),
+                            )
                             .clicked()
                         {
                             app.create_storage_form.fill_from_storage(storage, false);

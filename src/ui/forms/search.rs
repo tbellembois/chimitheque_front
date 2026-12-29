@@ -400,6 +400,7 @@ impl SearchForm {
                                                 first_char(icons::LIST_MAGNIFYING_GLASS),
                                                 t!("search_form_action_search").to_string(),
                                             )
+                                            .accent(Accent::Green)
                                             .size(ButtonSize::Medium),
                                         )
                                         .clicked()
@@ -424,7 +425,8 @@ impl SearchForm {
                                                 first_char(icons::ERASER),
                                                 t!("search_form_action_reset_filter").to_string(),
                                             )
-                                            .accent(Accent::Green)
+                                            .outline()
+                                            .accent(Accent::Blue)
                                             .size(ButtonSize::Medium),
                                         )
                                         .clicked()
@@ -439,7 +441,8 @@ impl SearchForm {
                                                 first_char(icons::ARROWS_IN),
                                                 t!("search_form_shrink").to_string(),
                                             )
-                                            .accent(Accent::Green)
+                                            .outline()
+                                            .accent(Accent::Blue)
                                             .size(ButtonSize::Medium),
                                         )
                                         .clicked()

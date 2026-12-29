@@ -43,10 +43,13 @@ pub fn confirm_delete(
                     )
                     .clicked();
                 cancelled = ui
-                    .add(Button::icon_text(
-                        first_char(icons::X),
-                        t!("delete_action_cancel").to_string(),
-                    ))
+                    .add(
+                        Button::icon_text(
+                            first_char(icons::X),
+                            t!("delete_action_cancel").to_string(),
+                        )
+                        .outline(),
+                    )
                     .clicked();
             });
         });

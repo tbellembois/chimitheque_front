@@ -72,7 +72,11 @@ pub fn card_toggle(ui: &mut egui::Ui, cards_shown: &mut Vec<u64>, id: u64) {
     let shown = cards_shown.contains(&id);
     let icon = if shown { icons::MINUS } else { icons::PLUS };
     if ui
-        .add(Button::icon(first_char(icon), String::new()))
+        .add(
+            Button::icon(first_char(icon), String::new())
+                .outline()
+                .accent(elegance::Accent::Blue),
+        )
         .clicked()
     {
         if shown {

@@ -496,9 +496,7 @@ impl CreateStorageForm {
                                         Button::icon_text(
                                             first_char(icons::X),
                                             t!("create_storage_form_action_cancel").to_string(),
-                                        )
-                                        .size(ButtonSize::Large)
-                                        .accent(elegance::Accent::Red),
+                                        ).outline().size(ButtonSize::Large),
                                     )
                                     .clicked()
                                 {
@@ -521,8 +519,7 @@ impl CreateStorageForm {
                                                 t!("create_storage_form_action_create")
                                             }
                                             .to_string(),
-                                        )
-                                        .size(ButtonSize::Large),
+                                        ).accent(elegance::Accent::Green).size(ButtonSize::Large),
                                     )
                                     .clicked()
                                 {
@@ -576,6 +573,8 @@ fn date_field(ui: &mut egui::Ui, label: &str, date: &mut Option<Date>) {
                             first_char(icons::X),
                             t!("create_storage_form_clear_date").to_string(),
                         )
+                        .outline()
+                        .accent(elegance::Accent::Blue)
                         .size(ButtonSize::Small),
                     )
                     .clicked();
@@ -585,6 +584,8 @@ fn date_field(ui: &mut egui::Ui, label: &str, date: &mut Option<Date>) {
                         first_char(icons::CALENDAR_PLUS),
                         t!("create_storage_form_set_date").to_string(),
                     )
+                    .outline()
+                    .accent(elegance::Accent::Blue)
                     .size(ButtonSize::Small),
                 )
                 .clicked()
