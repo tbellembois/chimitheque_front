@@ -58,6 +58,7 @@ pub enum Action {
         archived: bool,
     },
     DeleteStorage(u64),
+    DeleteProduct(u64),
     /// Creates the store location, or updates it when it has an id.
     SaveStoreLocation(Box<chimitheque_types::storelocation::StoreLocation>),
     DeleteStoreLocation(u64),

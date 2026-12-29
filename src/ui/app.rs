@@ -664,6 +664,23 @@ impl eframe::App for App {
             self.state.active_page = Page::ProductList;
         }
 
+        // Once a product is deleted, reload the products from the first one,
+        // without it when it was shown alone.
+        let deleted_product_id = match self.product_state.deleted_product_id.lock() {
+            Ok(mut deleted_product_id) => deleted_product_id.take(),
+            Err(e) => {
+                elog!(error, e.to_string());
+                None
+            }
+        };
+        if deleted_product_id.is_some() {
+            if self.search_form.search_product_id == deleted_product_id {
+                self.search_form.search_product_id = None;
+            }
+            self.search_form.search_offset = 0;
+            self.state.action.push_back(Action::GetProducts(false));
+        }
+
         // Once storages are created, show the storages of their product in the
         // storage list, and clear the form.
         let saved_storage_ids = match self.storage_state.saved_storage_ids.lock() {
@@ -947,6 +964,14 @@ impl eframe::App for App {
                         entity.entity_id,
                         entity.entity_name.clone(),
                         Arc::clone(&self.entity_state.changed_entity_id),
+                        self.sender(),
+                    );
+                }
+                Action::DeleteProduct(product_id) => {
+                    delete_item(
+                        "products",
+                        product_id,
+                        Arc::clone(&self.product_state.deleted_product_id),
                         self.sender(),
                     );
                 }

@@ -105,6 +105,29 @@ pub fn render_product_label(app: &mut App, ui: &mut egui::Ui, product: Product) 
                 // grid row, set by the label next to this one, and show the
                 // buttons in the middle of it.
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                    // Deleting asks for a confirmation, in the product list
+                    // page. The backend refuses to delete a product with
+                    // storages, archived and history ones included.
+                    if app.has_permission(
+                        &chimitheque_types::permission::ProtectedItem::Products,
+                        product.product_id,
+                        &ehttp::Method::DELETE,
+                        &app.permissions.clone(),
+                    ) && ui
+                        .add(
+                            Button::icon_text(
+                                first_char(icons::TRASH),
+                                t!("product_label_action_delete").to_string(),
+                            )
+                            .outline()
+                            .accent(Accent::Red),
+                        )
+                        .clicked()
+                    {
+                        app.product_state.delete_product =
+                            Some((product_id, product.name.name_label.clone()));
+                    }
+
                     if app.has_permission(
                         &chimitheque_types::permission::ProtectedItem::Storages,
                         None,

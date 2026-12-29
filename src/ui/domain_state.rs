@@ -24,6 +24,11 @@ pub struct ProductState {
     pub stock_product_name: String,
     /// CSV export of the products, downloaded once the backend sent it.
     pub export_products: SharedString,
+    /// Id of the product the backend just deleted, taken by the application
+    /// to reload the products.
+    pub deleted_product_id: SharedChangedItemId,
+    /// Product to delete, with its name, waiting for the user to confirm it.
+    pub delete_product: Option<(u64, String)>,
 }
 
 /// State for the storage list page.

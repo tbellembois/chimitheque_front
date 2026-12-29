@@ -9,6 +9,7 @@ use crate::{
         app::App,
         components::{
             card::card_list,
+            confirmdelete::confirm_delete,
             orderbar::{group_spacer, order_bar},
             productlabel::render_product_label,
         },
@@ -140,6 +141,25 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         }
 
         app.state.scrollarea_was_near_bottom = near_bottom;
+    }
+
+    // The product to delete, once the user confirms it.
+    let message = app
+        .product_state
+        .delete_product
+        .as_ref()
+        .map(|(_, name)| t!("product_delete_confirm", product = name).to_string())
+        .unwrap_or_default();
+    if let Some(product_id) = confirm_delete(
+        ui,
+        "delete_product",
+        &mut app.product_state.delete_product,
+        &t!("product_delete_title"),
+        &message,
+    ) {
+        app.state
+            .action
+            .push_back(Action::DeleteProduct(product_id));
     }
 
     // The stock of the product whose compute stock button was clicked, in a
