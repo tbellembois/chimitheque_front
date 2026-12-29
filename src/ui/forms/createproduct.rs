@@ -752,7 +752,7 @@ impl CreateProductForm {
                 Arc::new(crate::api::symbol::load_suggestions),
                 t!("select2_hint_symbol").as_str(),
                 Some(translations.clone()),
-                None,
+                Some(Box::new(crate::api::symbol::format_suggestion)),
                 None,
                 None,
                 Some(Configuration {

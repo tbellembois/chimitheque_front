@@ -18,6 +18,8 @@ fn build_request(request_filter: &RequestFilter) -> ehttp::Request {
     ]))
 }
 
+/// Shows the symbol `select_item` in a select drop down: its pictogram, then
+/// its label, over the whole width like the other suggestions.
 pub fn format_suggestion(ui: &mut Ui, selected: bool, select_item: &SelectItem) -> Response {
     let image = match select_item.label.as_str() {
         "GHS01" => egui::Image::new(egui::include_image!("../assets/GHS01.svg")).corner_radius(5.0),
@@ -32,9 +34,14 @@ pub fn format_suggestion(ui: &mut Ui, selected: bool, select_item: &SelectItem) 
         _ => egui::Image::new(egui::include_image!("../assets/wrong.svg")).corner_radius(5.0),
     };
 
-    let image = image.fit_to_exact_size(Vec2::new(40.0, 40.0));
+    let image = image.fit_to_exact_size(Vec2::new(32.0, 32.0));
 
-    ui.add(egui::Button::image_and_text(image, select_item.label.clone()).selected(selected))
+    ui.add(
+        egui::Button::image_and_text(image, select_item.label.clone())
+            .selected(selected)
+            .stroke(egui::Stroke::NONE)
+            .min_size(Vec2::new(ui.available_width(), 0.0)),
+    )
 }
 
 pub fn load_suggestions(
