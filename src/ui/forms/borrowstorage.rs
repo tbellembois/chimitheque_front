@@ -40,7 +40,7 @@ impl BorrowStorageForm {
                     no_results: t!("select2_no_results").to_string(),
                     add: t!("select2_add").to_string(),
                     new: t!("select2_new").to_string(),
-                    clear_all: t!("select2_clear_all").to_string(),
+                    remove: t!("select2_remove").to_string(),
                     load_more: t!("select2_load_more").to_string(),
                     multi_valued: t!("select2_multi_valued").to_string(),
                     ..Default::default()
