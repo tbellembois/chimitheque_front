@@ -16,6 +16,9 @@ use crate::ui::components::card::{
 use crate::ui::state::{Action, Page};
 use crate::utils::{first_char, hint_color};
 
+/// The side of the symbol pictograms in the product card summary.
+const SYMBOL_PICTOGRAM_SIZE: f32 = 28.0;
+
 pub fn render_product_label(app: &mut App, ui: &mut egui::Ui, product: Product) {
     let product_id = product.product_id.unwrap_or_default();
     let product_card_shown = app.product_state.product_cards_shown.contains(&product_id);
@@ -24,7 +27,8 @@ pub fn render_product_label(app: &mut App, ui: &mut egui::Ui, product: Product) 
         ui.vertical(|ui| {
             // The button to toggle the product card shown state, then the
             // product name, after a star for a bookmarked product, in the
-            // amber of the unbookmark button, and its number of storages.
+            // amber of the unbookmark button, and its number of storages; its
+            // symbol pictograms on the right.
             ui.horizontal(|ui| {
                 card_toggle(ui, &mut app.product_state.product_cards_shown, product_id);
                 let theme = Theme::current(ui.ctx());
@@ -49,7 +53,31 @@ pub fn render_product_label(app: &mut App, ui: &mut egui::Ui, product: Product) 
                             ))
                             .color(hint_color(ui))
                         });
-                card_title(ui, &product.name.name_label, storages.into_iter().collect());
+                let symbols = product.symbols.as_deref().unwrap_or_default();
+                let pictograms_width: f32 = symbols
+                    .iter()
+                    .map(|_| SYMBOL_PICTOGRAM_SIZE + ui.spacing().item_spacing.x)
+                    .sum();
+                ui.scope(|ui| {
+                    ui.set_max_width((ui.available_width() - pictograms_width).max(0.0));
+                    card_title(ui, &product.name.name_label, storages.into_iter().collect());
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    for symbol in symbols.iter().rev() {
+                        // The GHS pictograms are loaded as `ghs01` to `ghs09`
+                        // textures.
+                        if let Some(texture) = app.textures.get(&symbol.symbol_label.to_lowercase())
+                        {
+                            ui.add(
+                                egui::Image::new(texture)
+                                    .fit_to_exact_size(Vec2::splat(SYMBOL_PICTOGRAM_SIZE)),
+                            )
+                            .on_hover_text(&symbol.symbol_label);
+                        } else {
+                            ui.label(&symbol.symbol_label);
+                        }
+                    }
+                });
             });
 
             // The formula and the CAS number, on one row, in a grid with the
@@ -411,26 +439,6 @@ pub fn render_product_label(app: &mut App, ui: &mut egui::Ui, product: Product) 
                         .signal_word
                         .map(|signal_word| signal_word.signal_word_label),
                 );
-                if let Some(symbols) = product.symbols
-                    && !symbols.is_empty()
-                {
-                    ui.horizontal_wrapped(|ui| {
-                        ui.label(RichText::new(t!("product_card_symbols")).italics());
-                        for symbol in symbols {
-                            // The GHS pictograms are loaded as `ghs01` to `ghs09` textures.
-                            if let Some(texture) =
-                                app.textures.get(&symbol.symbol_label.to_lowercase())
-                            {
-                                ui.add(
-                                    egui::Image::new(texture).fit_to_exact_size(Vec2::splat(40.0)),
-                                )
-                                .on_hover_text(symbol.symbol_label);
-                            } else {
-                                ui.label(symbol.symbol_label);
-                            }
-                        }
-                    });
-                }
                 list_field(
                     ui,
                     &t!("product_card_hazard_statements"),
