@@ -14,7 +14,7 @@ use rust_i18n::t;
 use std::sync::Arc;
 
 use crate::{
-    api::symbol::format_suggestion,
+    api::symbol::symbol_select,
     config::{
         APP_CORNER_RADIUS, APP_SIDE_MARGIN, HEADER_BOTTOM_MARGIN, INPUT_FILLED_STROKE,
         SEARCH_FORM_WIDGET_HORIZONTAL_SPACING, SEARCH_FORM_WIDGET_VERTICAL_SPACING,
@@ -289,15 +289,9 @@ impl SearchForm {
                 None,
                 None,
             ),
-            search_symbol_widget: EguiSelect2::new(
-                Arc::new(crate::api::symbol::load_suggestions),
-                t!("select2_hint_symbol").as_str(),
-                Some(translations.clone()),
-                Some(Box::new(format_suggestion)),
-                None,
-                None,
-                None,
-                None,
+            search_symbol_widget: symbol_select(
+                translations.clone(),
+                egui_select2::select2::Configuration::default(),
             ),
             search_tag_widget: EguiSelect2::new(
                 Arc::new(crate::api::tag::load_suggestions),

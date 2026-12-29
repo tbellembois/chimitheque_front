@@ -1,7 +1,11 @@
 use crate::{elog, keycloak::get_token};
 use chimitheque_types::{requestfilter::RequestFilter, symbol::Symbol};
-use egui::{Response, Ui, Vec2};
-use egui_select2::select2::{SelectItem, SelectItems, SharedSelect2Items};
+use egui::{ImageSource, Response, Ui, Vec2};
+use egui_select2::select2::{
+    Configuration, EguiSelect2, SelectItem, SelectItems, SharedSelect2Items, Translations,
+};
+use rust_i18n::t;
+use std::sync::Arc;
 
 fn build_request(request_filter: &RequestFilter) -> ehttp::Request {
     ehttp::Request::get(format!(
@@ -18,23 +22,30 @@ fn build_request(request_filter: &RequestFilter) -> ehttp::Request {
     ]))
 }
 
+/// The pictogram of the symbol `select_item`, in the select drop down and in
+/// its selected chip.
+#[must_use]
+pub fn pictogram(select_item: &SelectItem) -> ImageSource<'static> {
+    match select_item.label.as_str() {
+        "GHS01" => egui::include_image!("../assets/GHS01.svg"),
+        "GHS02" => egui::include_image!("../assets/GHS02.svg"),
+        "GHS03" => egui::include_image!("../assets/GHS03.svg"),
+        "GHS04" => egui::include_image!("../assets/GHS04.svg"),
+        "GHS05" => egui::include_image!("../assets/GHS05.svg"),
+        "GHS06" => egui::include_image!("../assets/GHS06.svg"),
+        "GHS07" => egui::include_image!("../assets/GHS07.svg"),
+        "GHS08" => egui::include_image!("../assets/GHS08.svg"),
+        "GHS09" => egui::include_image!("../assets/GHS09.svg"),
+        _ => egui::include_image!("../assets/wrong.svg"),
+    }
+}
+
 /// Shows the symbol `select_item` in a select drop down: its pictogram, then
 /// its label, over the whole width like the other suggestions.
 pub fn format_suggestion(ui: &mut Ui, selected: bool, select_item: &SelectItem) -> Response {
-    let image = match select_item.label.as_str() {
-        "GHS01" => egui::Image::new(egui::include_image!("../assets/GHS01.svg")).corner_radius(5.0),
-        "GHS02" => egui::Image::new(egui::include_image!("../assets/GHS02.svg")).corner_radius(5.0),
-        "GHS03" => egui::Image::new(egui::include_image!("../assets/GHS03.svg")).corner_radius(5.0),
-        "GHS04" => egui::Image::new(egui::include_image!("../assets/GHS04.svg")).corner_radius(5.0),
-        "GHS05" => egui::Image::new(egui::include_image!("../assets/GHS05.svg")).corner_radius(5.0),
-        "GHS06" => egui::Image::new(egui::include_image!("../assets/GHS06.svg")).corner_radius(5.0),
-        "GHS07" => egui::Image::new(egui::include_image!("../assets/GHS07.svg")).corner_radius(5.0),
-        "GHS08" => egui::Image::new(egui::include_image!("../assets/GHS08.svg")).corner_radius(5.0),
-        "GHS09" => egui::Image::new(egui::include_image!("../assets/GHS09.svg")).corner_radius(5.0),
-        _ => egui::Image::new(egui::include_image!("../assets/wrong.svg")).corner_radius(5.0),
-    };
-
-    let image = image.fit_to_exact_size(Vec2::new(32.0, 32.0));
+    let image = egui::Image::new(pictogram(select_item))
+        .corner_radius(5.0)
+        .fit_to_exact_size(Vec2::new(32.0, 32.0));
 
     ui.add(
         egui::Button::image_and_text(image, select_item.label.clone())
@@ -42,6 +53,24 @@ pub fn format_suggestion(ui: &mut Ui, selected: bool, select_item: &SelectItem) 
             .stroke(egui::Stroke::NONE)
             .min_size(Vec2::new(ui.available_width(), 0.0)),
     )
+}
+
+/// A select of symbols with `translations` and `configuration`, showing
+/// their pictograms in the drop down and in the selected chips.
+#[must_use]
+pub fn symbol_select(translations: Translations, configuration: Configuration) -> EguiSelect2 {
+    let mut select = EguiSelect2::new(
+        Arc::new(load_suggestions),
+        &t!("select2_hint_symbol"),
+        Some(translations),
+        Some(Box::new(format_suggestion)),
+        None,
+        None,
+        Some(configuration),
+        None,
+    );
+    select.selected_item_image = Some(Box::new(|select_item| Some(pictogram(select_item))));
+    select
 }
 
 pub fn load_suggestions(

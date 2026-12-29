@@ -748,19 +748,13 @@ impl CreateProductForm {
                 }),
                 None,
             ),
-            create_product_symbol_widget: EguiSelect2::new(
-                Arc::new(crate::api::symbol::load_suggestions),
-                t!("select2_hint_symbol").as_str(),
-                Some(translations.clone()),
-                Some(Box::new(crate::api::symbol::format_suggestion)),
-                None,
-                None,
-                Some(Configuration {
+            create_product_symbol_widget: crate::api::symbol::symbol_select(
+                translations.clone(),
+                Configuration {
                     multiple: true,
                     read_only: true,
                     ..Default::default()
-                }),
-                None,
+                },
             ),
             create_product_hazard_statement_widget: EguiSelect2::new(
                 Arc::new(crate::api::hazardstatement::load_suggestions),
