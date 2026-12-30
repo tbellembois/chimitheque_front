@@ -128,6 +128,18 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
 
         ui.add_space(20.0);
 
+        // The filters of the search, as badges that remove them.
+        let product_name = products
+            .iter()
+            .find(|product| {
+                product.product_id.is_some()
+                    && product.product_id == app.search_form.search_product_id
+            })
+            .map(|product| product.name.name_label.as_str());
+        if app.search_form.render_filter_badges(ui, product_name) {
+            app.state.action.push_back(Action::GetProducts(false));
+        }
+
         let loaded = products.len();
         let near_bottom = card_list(ui, "products", products, |ui, product| {
             render_product_label(app, ui, product);

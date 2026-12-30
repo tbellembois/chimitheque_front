@@ -1,5 +1,6 @@
 pub mod card;
 pub mod confirmdelete;
+pub mod filterbadges;
 pub mod listsearch;
 pub mod listtable;
 pub mod orderbar;

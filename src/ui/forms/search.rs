@@ -24,6 +24,7 @@ use crate::{
     },
     types::ProductType,
     ui::components::card::list_card,
+    ui::components::filterbadges::{filter_badges, filter_label},
     ui::components::listsearch::LIST_SEARCH_DEBOUNCE_DELAY,
     ui::state::{Action, ApplicationState, Page},
     utils::first_char,
@@ -37,6 +38,49 @@ const SEARCH_PRODUCT_TYPES: [ProductType; 4] = [
     ProductType::Biological,
     ProductType::Consumable,
 ];
+
+/// The locale keys of the names of the select2 filters, in the order of
+/// `SearchForm::select_widgets`: the order of the form.
+const SELECT_FILTER_KEYS: [&str; 12] = [
+    "search_filter_name",
+    "search_filter_cas_number",
+    "search_filter_empirical_formula",
+    "search_filter_producer_ref",
+    "search_filter_entity",
+    "search_filter_store_location",
+    "search_filter_signal_word",
+    "search_filter_symbol",
+    "search_filter_hazard_statement",
+    "search_filter_precautionary_statement",
+    "search_filter_category",
+    "search_filter_tag",
+];
+
+/// A filter of the search form, that its badge removes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SearchFilter {
+    /// The only product, or the product of the storages, to show.
+    Product,
+    ProductType,
+    PartOfName,
+    Barecode,
+    /// The item `id` selected in the select2 widget at index `widget` of
+    /// `SearchForm::select_widgets`.
+    Selected {
+        widget: usize,
+        id: Option<u64>,
+    },
+    Cmr,
+    Borrowed,
+    ToDestroy,
+}
+
+/// A filter of the search, with the label of its badge.
+#[derive(Clone, Debug)]
+pub struct ActiveFilter {
+    pub filter: SearchFilter,
+    pub label: String,
+}
 
 #[derive(Default)]
 pub struct SearchForm {
@@ -124,6 +168,8 @@ impl SearchForm {
         self.search_hazard_statement_widget.clear_selected_items();
         self.search_precautionary_statement_widget
             .clear_selected_items();
+        self.search_category_widget.clear_selected_items();
+        self.search_tag_widget.clear_selected_items();
         self.search_product_borrowed = false;
         self.search_product_to_destroy = false;
         self.search_product_cmr = false;
@@ -140,24 +186,188 @@ impl SearchForm {
                 self.search_product_borrowed,
                 self.search_product_to_destroy,
             ],
-            [
-                &self.search_store_location_widget,
-                &self.search_name_widget,
-                &self.search_entity_widget,
-                &self.search_producer_ref_widget,
-                &self.search_signal_word_widget,
-                &self.search_category_widget,
-                &self.search_cas_number_widget,
-                &self.search_empirical_formula_widget,
-                &self.search_hazard_statement_widget,
-                &self.search_precautionary_statement_widget,
-                &self.search_symbol_widget,
-                &self.search_tag_widget,
-            ]
-            .iter()
-            .map(|widget| widget.selected.iter().map(|item| item.id).collect())
-            .collect(),
+            self.select_widgets()
+                .iter()
+                .map(|widget| widget.selected.iter().map(|item| item.id).collect())
+                .collect(),
         )
+    }
+
+    /// The select2 widgets of the form, in the order of `SELECT_FILTER_KEYS`.
+    fn select_widgets(&self) -> [&EguiSelect2; SELECT_FILTER_KEYS.len()] {
+        [
+            &self.search_name_widget,
+            &self.search_cas_number_widget,
+            &self.search_empirical_formula_widget,
+            &self.search_producer_ref_widget,
+            &self.search_entity_widget,
+            &self.search_store_location_widget,
+            &self.search_signal_word_widget,
+            &self.search_symbol_widget,
+            &self.search_hazard_statement_widget,
+            &self.search_precautionary_statement_widget,
+            &self.search_category_widget,
+            &self.search_tag_widget,
+        ]
+    }
+
+    /// The select2 widgets of the form, in the order of `SELECT_FILTER_KEYS`.
+    fn select_widgets_mut(&mut self) -> [&mut EguiSelect2; SELECT_FILTER_KEYS.len()] {
+        [
+            &mut self.search_name_widget,
+            &mut self.search_cas_number_widget,
+            &mut self.search_empirical_formula_widget,
+            &mut self.search_producer_ref_widget,
+            &mut self.search_entity_widget,
+            &mut self.search_store_location_widget,
+            &mut self.search_signal_word_widget,
+            &mut self.search_symbol_widget,
+            &mut self.search_hazard_statement_widget,
+            &mut self.search_precautionary_statement_widget,
+            &mut self.search_category_widget,
+            &mut self.search_tag_widget,
+        ]
+    }
+
+    /// The filters of the search, in the order of the form, each with the
+    /// label of its badge. The product filter, not shown in the form, is
+    /// labelled with `product_name` when it is known.
+    #[must_use]
+    pub fn active_filters(&self, product_name: Option<&str>) -> Vec<ActiveFilter> {
+        let mut filters = Vec::new();
+
+        if let Some(product_id) = self.search_product_id {
+            let value = product_name.map_or_else(|| format!("#{product_id}"), str::to_string);
+            filters.push(ActiveFilter {
+                filter: SearchFilter::Product,
+                label: filter_label("search_filter_product", &value),
+            });
+        }
+
+        let product_type = match self.search_product_type {
+            ProductType::All => None,
+            ProductType::Chemical => Some(t!("search_form_product_type_chemical")),
+            ProductType::Biological => Some(t!("search_form_product_type_biological")),
+            ProductType::Consumable => Some(t!("search_form_product_type_consumable")),
+        };
+        if let Some(product_type) = product_type {
+            filters.push(ActiveFilter {
+                filter: SearchFilter::ProductType,
+                label: product_type.to_string(),
+            });
+        }
+
+        for (filter, key, text) in [
+            (
+                SearchFilter::PartOfName,
+                "search_filter_part_of_name",
+                &self.search_part_of_name,
+            ),
+            (
+                SearchFilter::Barecode,
+                "search_filter_barecode",
+                &self.search_barecode,
+            ),
+        ] {
+            if !text.is_empty() {
+                filters.push(ActiveFilter {
+                    filter,
+                    label: filter_label(key, text),
+                });
+            }
+        }
+
+        for (widget_index, (widget, key)) in self
+            .select_widgets()
+            .into_iter()
+            .zip(SELECT_FILTER_KEYS)
+            .enumerate()
+        {
+            for item in &widget.selected {
+                filters.push(ActiveFilter {
+                    filter: SearchFilter::Selected {
+                        widget: widget_index,
+                        id: item.id,
+                    },
+                    label: filter_label(key, &item.label),
+                });
+            }
+        }
+
+        for (filter, checked, key) in [
+            (
+                SearchFilter::Cmr,
+                self.search_product_cmr,
+                "search_form_product_cmr",
+            ),
+            (
+                SearchFilter::Borrowed,
+                self.search_product_borrowed,
+                "search_form_product_borrowed",
+            ),
+            (
+                SearchFilter::ToDestroy,
+                self.search_product_to_destroy,
+                "search_form_product_to_destroy",
+            ),
+        ] {
+            if checked {
+                filters.push(ActiveFilter {
+                    filter,
+                    label: t!(key).to_string(),
+                });
+            }
+        }
+
+        filters
+    }
+
+    /// Removes the `filter` of the search, and shows the results from the
+    /// first one. Like any change of the form, a removal also clears the
+    /// product filter.
+    pub fn remove_filter(&mut self, filter: SearchFilter) {
+        match filter {
+            SearchFilter::Product => (),
+            SearchFilter::ProductType => self.search_product_type = ProductType::All,
+            SearchFilter::PartOfName => self.search_part_of_name.clear(),
+            SearchFilter::Barecode => self.search_barecode.clear(),
+            SearchFilter::Selected { widget, id } => {
+                if let Some(widget) = self.select_widgets_mut().into_iter().nth(widget) {
+                    widget.selected.retain(|item| item.id != id);
+                }
+            }
+            SearchFilter::Cmr => self.search_product_cmr = false,
+            SearchFilter::Borrowed => self.search_product_borrowed = false,
+            SearchFilter::ToDestroy => self.search_product_to_destroy = false,
+        }
+
+        if matches!(filter, SearchFilter::PartOfName | SearchFilter::Barecode) {
+            self.search_text_last_edit = None;
+        }
+        self.search_product_id = None;
+        self.search_offset = 0;
+    }
+
+    /// Shows the filters of the search as badges that remove them. The form
+    /// shows them itself when it is expanded: then only the product filter,
+    /// which it does not show, has a badge. The product filter is labelled
+    /// with `product_name` when it is known.
+    ///
+    /// Returns whether a filter was removed, and so the list must be fetched
+    /// again.
+    pub fn render_filter_badges(&mut self, ui: &mut egui::Ui, product_name: Option<&str>) -> bool {
+        let (filters, labels): (Vec<_>, Vec<_>) = self
+            .active_filters(product_name)
+            .into_iter()
+            .filter(|filter| !self.is_expanded || filter.filter == SearchFilter::Product)
+            .map(|filter| (filter.filter, filter.label))
+            .unzip();
+
+        let Some(&filter) = filter_badges(ui, &labels).and_then(|index| filters.get(index)) else {
+            return false;
+        };
+        self.remove_filter(filter);
+        true
     }
 
     pub fn new() -> Self {
@@ -688,4 +898,71 @@ fn filled_frame<R>(
     frame
         .corner_radius(APP_CORNER_RADIUS)
         .show(ui, add_contents)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{SearchFilter, SearchForm};
+    use crate::types::ProductType;
+    use egui_select2::select2::SelectItem;
+
+    #[test]
+    fn test_active_filters_and_remove_filter() {
+        rust_i18n::set_locale("en");
+        let mut form = SearchForm::new();
+        assert!(form.active_filters(None).is_empty());
+
+        form.search_product_id = Some(7);
+        form.search_product_type = ProductType::Chemical;
+        form.search_part_of_name = "eth".to_string();
+        form.search_product_cmr = true;
+        for id in [1, 2] {
+            form.search_symbol_widget.selected.push(SelectItem {
+                id: Some(id),
+                label: format!("symbol {id}"),
+            });
+        }
+
+        let labels: Vec<_> = form
+            .active_filters(Some("ethanol"))
+            .into_iter()
+            .map(|filter| filter.label)
+            .collect();
+        assert_eq!(
+            labels,
+            [
+                "product: ethanol",
+                "chemical products",
+                "part of name: eth",
+                "symbol: symbol 1",
+                "symbol: symbol 2",
+                "CMR",
+            ]
+        );
+        assert_eq!(form.active_filters(None)[0].label, "product: #7");
+
+        // Only the item of the badge is removed, and the product filter
+        // goes with any removal.
+        let symbol_2 = form.active_filters(None)[4].filter;
+        assert!(matches!(
+            symbol_2,
+            SearchFilter::Selected { id: Some(2), .. }
+        ));
+        form.search_offset = 40;
+        form.remove_filter(symbol_2);
+        assert_eq!(form.search_symbol_widget.selected.len(), 1);
+        assert_eq!(form.search_symbol_widget.selected[0].id, Some(1));
+        assert_eq!(form.search_product_id, None);
+        assert_eq!(form.search_offset, 0);
+
+        form.remove_filter(SearchFilter::ProductType);
+        form.remove_filter(SearchFilter::PartOfName);
+        form.remove_filter(SearchFilter::Cmr);
+        let labels: Vec<_> = form
+            .active_filters(None)
+            .into_iter()
+            .map(|filter| filter.label)
+            .collect();
+        assert_eq!(labels, ["symbol: symbol 1"]);
+    }
 }

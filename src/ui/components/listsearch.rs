@@ -90,32 +90,3 @@ pub fn list_search_bar(
     })
     .inner
 }
-
-/// Shows the `filter` of a list page, an id and its name, when it is set, as
-/// a button that removes it, labelled with `label` from the name.
-///
-/// Returns whether the filter was removed, and so the list must be fetched
-/// again.
-pub fn list_filter_chip(
-    ui: &mut egui::Ui,
-    filter: &mut Option<(u64, String)>,
-    label: impl FnOnce(&str) -> String,
-) -> bool {
-    let Some((_, name)) = filter.as_ref() else {
-        return false;
-    };
-
-    let removed = ui
-        .add(
-            Button::icon_text(first_char(icons::X), label(name))
-                .outline()
-                .accent(elegance::Accent::Blue)
-                .size(ButtonSize::Small),
-        )
-        .on_hover_text(t!("list_filter_remove"))
-        .clicked();
-    if removed {
-        *filter = None;
-    }
-    removed
-}

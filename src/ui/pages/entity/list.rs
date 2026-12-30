@@ -5,7 +5,8 @@ use crate::{
         app::App,
         components::{
             confirmdelete::confirm_delete,
-            listsearch::{list_filter_chip, list_search_bar},
+            filterbadges::optional_filter_badge,
+            listsearch::list_search_bar,
             listtable::{list_table_header, list_table_rows, sort_header_cell},
         },
         state::{Action, Page},
@@ -50,13 +51,15 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
             app.state.active_page = Page::EntityCreate;
         }
 
-        if list_filter_chip(ui, &mut app.entity_state.filter_person, |person| {
-            t!("list_filter_person", person = person).to_string()
-        }) {
+        ui.add_space(20.0);
+
+        if optional_filter_badge(
+            ui,
+            &mut app.entity_state.filter_person,
+            "search_filter_person",
+        ) {
             app.state.action.push_back(Action::GetEntities);
         }
-
-        ui.add_space(20.0);
 
         // The name, and the actions.
         let columns = [flex(1.0), percent(0.45)];

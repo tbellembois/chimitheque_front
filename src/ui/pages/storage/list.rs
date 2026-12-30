@@ -155,6 +155,21 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
 
         ui.add_space(20.0);
 
+        // The filters of the search, as badges that remove them. A storage
+        // history does not depend on the search.
+        if app.storage_state.history_storage_id.is_none() {
+            let product_name = storages
+                .iter()
+                .find(|storage| {
+                    storage.product.product_id.is_some()
+                        && storage.product.product_id == app.search_form.search_product_id
+                })
+                .map(|storage| storage.product.name.name_label.as_str());
+            if app.search_form.render_filter_badges(ui, product_name) {
+                app.state.action.push_back(Action::GetStorages(false));
+            }
+        }
+
         let loaded = storages.len();
         let near_bottom = card_list(ui, "storages", storages, |ui, storage| {
             render_storage_label(app, ui, &storage);

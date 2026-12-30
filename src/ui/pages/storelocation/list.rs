@@ -6,7 +6,8 @@ use crate::{
         app::App,
         components::{
             confirmdelete::confirm_delete,
-            listsearch::{list_filter_chip, list_search_bar},
+            filterbadges::optional_filter_badge,
+            listsearch::list_search_bar,
             listtable::{list_table_header, list_table_rows, sort_header_cell},
         },
         state::{Action, Page},
@@ -54,13 +55,11 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
             app.state.active_page = Page::StorelocationCreate;
         }
 
-        if list_filter_chip(ui, &mut state.filter_entity, |entity| {
-            t!("list_filter_entity", entity = entity).to_string()
-        }) {
+        ui.add_space(20.0);
+
+        if optional_filter_badge(ui, &mut state.filter_entity, "search_filter_entity") {
             app.state.action.push_back(Action::GetStorelocations);
         }
-
-        ui.add_space(20.0);
 
         // The parent, the name, the entity, and the actions.
         let columns = [percent(0.2), flex(1.0), percent(0.15), percent(0.35)];
