@@ -4,6 +4,7 @@ use egui::{ImageSource, Response, Ui, Vec2};
 use egui_select2::select2::{
     Configuration, EguiSelect2, SelectItem, SelectItems, SharedSelect2Items,
 };
+use rust_i18n::t;
 use std::sync::Arc;
 
 fn build_request(request_filter: &RequestFilter) -> ehttp::Request {
@@ -21,11 +22,40 @@ fn build_request(request_filter: &RequestFilter) -> ehttp::Request {
     ]))
 }
 
+/// The select2 label of the symbol with the pictogram code `code`, e.g.
+/// `[ GHS01 ] explosive`, like the hazard and precautionary statements. An
+/// unknown code is shown alone.
+#[must_use]
+pub fn select_label(code: &str) -> String {
+    let name = match code {
+        "GHS01" => t!("symbol_name_ghs01"),
+        "GHS02" => t!("symbol_name_ghs02"),
+        "GHS03" => t!("symbol_name_ghs03"),
+        "GHS04" => t!("symbol_name_ghs04"),
+        "GHS05" => t!("symbol_name_ghs05"),
+        "GHS06" => t!("symbol_name_ghs06"),
+        "GHS07" => t!("symbol_name_ghs07"),
+        "GHS08" => t!("symbol_name_ghs08"),
+        "GHS09" => t!("symbol_name_ghs09"),
+        _ => return code.to_string(),
+    };
+    format!("[ {code} ] {name}")
+}
+
+/// The pictogram code of the select2 label `label` built by `select_label`.
+#[must_use]
+pub fn code(label: &str) -> &str {
+    label
+        .strip_prefix("[ ")
+        .and_then(|rest| rest.split_once(" ]"))
+        .map_or(label, |(code, _)| code)
+}
+
 /// The pictogram of the symbol `select_item`, in the select drop down and in
 /// its selected chip.
 #[must_use]
 pub fn pictogram(select_item: &SelectItem) -> ImageSource<'static> {
-    match select_item.label.as_str() {
+    match code(&select_item.label) {
         "GHS01" => egui::include_image!("../assets/GHS01.svg"),
         "GHS02" => egui::include_image!("../assets/GHS02.svg"),
         "GHS03" => egui::include_image!("../assets/GHS03.svg"),
@@ -106,7 +136,7 @@ pub fn load_suggestions(
                         .into_iter()
                         .map(|symbol| SelectItem {
                             id: symbol.symbol_id,
-                            label: symbol.symbol_label,
+                            label: select_label(&symbol.symbol_label),
                         })
                         .collect();
                     let total = match usize::try_from(response_symbolss_and_count.1) {
@@ -127,4 +157,18 @@ pub fn load_suggestions(
             elog!(error, e.clone());
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{code, select_label};
+
+    #[test]
+    fn test_select_label_and_code() {
+        rust_i18n::set_locale("en");
+        assert_eq!(select_label("GHS01"), "[ GHS01 ] explosive");
+        assert_eq!(code(&select_label("GHS09")), "GHS09");
+        assert_eq!(select_label("XYZ"), "XYZ");
+        assert_eq!(code("GHS05"), "GHS05");
+    }
 }

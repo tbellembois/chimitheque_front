@@ -308,17 +308,30 @@ impl CreateProductForm {
             item(value.name_id, &value.name_label)
         });
         self.create_product_symbol_widget.selected = items(product.symbols.as_ref(), |value| {
-            item(value.symbol_id, &value.symbol_label)
+            item(
+                value.symbol_id,
+                &crate::api::symbol::select_label(&value.symbol_label),
+            )
         });
         self.create_product_hazard_statement_widget.selected =
             items(product.hazard_statements.as_ref(), |value| {
-                item(value.hazard_statement_id, &value.hazard_statement_label)
+                item(
+                    value.hazard_statement_id,
+                    &format!(
+                        "[ {} ] {}",
+                        value.hazard_statement_reference, value.hazard_statement_label
+                    ),
+                )
             });
         self.create_product_precautionary_statement_widget.selected =
             items(product.precautionary_statements.as_ref(), |value| {
                 item(
                     value.precautionary_statement_id,
-                    &value.precautionary_statement_label,
+                    &format!(
+                        "[ {} ] {}",
+                        value.precautionary_statement_reference,
+                        value.precautionary_statement_label
+                    ),
                 )
             });
         self.create_product_tag_widget.selected = items(product.tags.as_ref(), |value| {
@@ -517,7 +530,7 @@ impl CreateProductForm {
             }),
             symbols: selected_items(&self.create_product_symbol_widget, |item| Symbol {
                 symbol_id: item.id,
-                symbol_label: item.label.clone(),
+                symbol_label: crate::api::symbol::code(&item.label).to_string(),
                 ..Default::default()
             }),
             hazard_statements: selected_items(

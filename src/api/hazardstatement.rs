@@ -50,7 +50,11 @@ pub fn load_suggestions(
                         .into_iter()
                         .map(|hazard_statement| SelectItem {
                             id: hazard_statement.hazard_statement_id,
-                            label: hazard_statement.hazard_statement_label,
+                            label: format!(
+                                "[ {} ] {}",
+                                hazard_statement.hazard_statement_reference,
+                                hazard_statement.hazard_statement_label
+                            ),
                         })
                         .collect();
                     let total = match usize::try_from(response_hazard_statements_and_count.1) {
