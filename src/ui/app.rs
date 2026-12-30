@@ -1227,7 +1227,11 @@ fn render_svg(svg_bytes: &[u8]) -> Result<egui::ColorImage, Box<dyn Error>> {
     use resvg::tiny_skia;
     use usvg;
 
-    let tree = usvg::Tree::from_data(svg_bytes, &usvg::Options::default())?;
+    let tree = usvg::Tree::from_data(
+        svg_bytes,
+        &usvg::Options::default(),
+        &usvg::Resolvers::default(),
+    )?;
     let size = tree.size().to_int_size();
     let mut pixmap =
         tiny_skia::Pixmap::new(size.width(), size.height()).ok_or("failed to create pixmap")?;

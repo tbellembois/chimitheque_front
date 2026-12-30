@@ -9,11 +9,11 @@ publish = false
 [dependencies]
 chimitheque_front = { path = ".." }
 
-eframe = { version = "0.38.0", default-features = false }
-egui_extras = { version = "0.38.0", default-features = false, features = ["all_loaders"] }
-rust-i18n = { version = "3", default-features = false }
-wasm-bindgen-futures = "0.4.79"
-web-sys = { version = "0.3.94", features = ["Document", "HtmlCanvasElement", "Window"] }
+eframe = { version = "0.38.1", default-features = false }
+egui_extras = { version = "0.38.1", default-features = false, features = ["all_loaders"] }
+rust-i18n = { version = "4", default-features = false }
+wasm-bindgen-futures = "0.4.81"
+web-sys = { version = "0.3.108", features = ["Document", "HtmlCanvasElement", "Window"] }
 
 # Without optimization the wasm file is so big that wasm-bindgen takes minutes.
 [profile.dev]
