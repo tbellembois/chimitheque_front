@@ -47,6 +47,9 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
             &mut state.search_store_location_action_triggered,
             can_create.then(|| t!("storelocation_create")).as_deref(),
         );
+        if search_bar.reset {
+            state.filter_entity = None;
+        }
         if search_bar.fetch {
             app.state.action.push_back(Action::GetStorelocations);
         }

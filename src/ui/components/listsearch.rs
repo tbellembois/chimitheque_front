@@ -15,6 +15,9 @@ pub struct ListSearchBarResponse {
     /// The list must be fetched again: the search was reset, or edited
     /// `LIST_SEARCH_DEBOUNCE_DELAY` ago.
     pub fetch: bool,
+    /// The reset button was clicked: the other filters of the list, shown by
+    /// their badges, must be removed too.
+    pub reset: bool,
     /// The create button was clicked.
     pub create: bool,
 }
@@ -36,6 +39,7 @@ pub fn list_search_bar(
 ) -> ListSearchBarResponse {
     ui.horizontal(|ui| {
         let mut fetch = false;
+        let mut reset = false;
 
         ui.label(t!("total", total = total));
 
@@ -55,6 +59,7 @@ pub fn list_search_bar(
             .clicked()
         {
             search.clear();
+            reset = true;
             fetch = true;
         }
 
@@ -86,7 +91,11 @@ pub fn list_search_bar(
             .inner
         });
 
-        ListSearchBarResponse { fetch, create }
+        ListSearchBarResponse {
+            fetch,
+            reset,
+            create,
+        }
     })
     .inner
 }

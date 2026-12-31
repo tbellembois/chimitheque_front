@@ -25,7 +25,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
     if let Ok(maybe_people_and_count) = app.get_people_and_count()
         && let Some((people, count)) = maybe_people_and_count
     {
-        if list_search_bar(
+        let search_bar = list_search_bar(
             ui,
             count,
             &t!("person_search_hint"),
@@ -34,9 +34,11 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
             &mut app.people_state.search_person_action_triggered,
             // The people are created by the backend, at their first login.
             None,
-        )
-        .fetch
-        {
+        );
+        if search_bar.reset {
+            app.people_state.filter_entity = None;
+        }
+        if search_bar.fetch {
             app.state.action.push_back(Action::GetPeople);
         }
 
