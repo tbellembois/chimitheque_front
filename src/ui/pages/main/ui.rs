@@ -119,16 +119,22 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
             // Render logo and menu.
             ui.horizontal(|ui| {
                 // Logo, in the focus color of the theme, named in its tooltip.
-                if let Some(logo) = app.textures.get("chimitheque_logo_simple") {
-                    ui.add(
-                        egui::Image::new(logo)
-                            .fit_to_exact_size(egui::vec2(
-                                LOGO_HEIGHT * logo.aspect_ratio(),
-                                LOGO_HEIGHT,
-                            ))
-                            .tint(app.state.active_theme.theme().palette.focus),
-                    )
-                    .on_hover_text(t!("logo_tooltip"));
+                // A click reloads the application.
+                if let Some(logo) = app.textures.get("chimitheque_logo_simple")
+                    && ui
+                        .add(
+                            egui::Image::new(logo)
+                                .fit_to_exact_size(egui::vec2(
+                                    LOGO_HEIGHT * logo.aspect_ratio(),
+                                    LOGO_HEIGHT,
+                                ))
+                                .tint(app.state.active_theme.theme().palette.focus)
+                                .sense(egui::Sense::click()),
+                        )
+                        .on_hover_text(format!("{}\n{}", t!("logo_tooltip"), t!("logo_reload")))
+                        .clicked()
+                {
+                    crate::utils::reload_page();
                 }
 
                 ui.add_space(40.0);

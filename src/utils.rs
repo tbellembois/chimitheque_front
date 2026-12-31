@@ -1,3 +1,4 @@
+use crate::elog;
 use std::error::Error;
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
@@ -56,4 +57,14 @@ pub fn hint_color(ui: &egui::Ui) -> Color32 {
             .text_color()
             .gamma_multiply(ui.visuals().weak_text_alpha)
     })
+}
+
+/// Reloads the page of the application, as the reload button of the browser
+/// does. Does nothing out of a browser.
+pub fn reload_page() {
+    if let Some(window) = web_sys::window()
+        && let Err(e) = window.location().reload()
+    {
+        elog!(error, "can not reload the page: {:?}", e);
+    }
 }
