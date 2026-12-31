@@ -13,14 +13,10 @@ use crate::api::storage::{delete_storage, get_storages, save_storage, toggle_sto
 use crate::api::storelocation::get_store_locations;
 use crate::api::versioninfo::get_version_info;
 use crate::api::{delete_item, export_csv, save_item};
-use crate::config::{
-    FAINT_BG_COLOR, HOVERED_BG_COLOR, HOVERED_STROKE, INPUT_FILLED_STROKE, NORMAL_BG_COLOR,
-    NORMAL_STROKE, SELECT2_BORDER_WHEN_SELECTED_STROKE, SELECTED_BG_COLOR, SELECTED_STROKE,
-    WEAK_TEXT_COLOR,
-};
+use crate::config::{INPUT_FILLED_STROKE, SELECT2_BORDER_WHEN_SELECTED_STROKE, SELECTED_STROKE};
 use crate::download::download_csv;
 use crate::types::{
-    Permission, PermissionStatus, ProductType, SharedPermissionList, SharedPerson,
+    LoadingCounter, Permission, PermissionStatus, ProductType, SharedPermissionList, SharedPerson,
     SharedVersionInfo,
 };
 use crate::ui::components::scanner::StorageScanner;
@@ -56,8 +52,6 @@ use std::collections::HashMap;
 use std::error::Error;
 use std::sync::Arc;
 use std::sync::Once;
-use std::time::Duration;
-use wasm_rs_shared_channel::spsc::{Receiver, Sender, channel};
 
 static START: Once = Once::new();
 
@@ -65,9 +59,8 @@ pub struct App {
     // Application state.
     pub state: ApplicationState,
 
-    // Channel for communication between application and functions.
-    pub channel_sender: Sender<i32>,
-    pub channel_receiver: Receiver<i32>,
+    // The backend requests in progress, for the loading spinner.
+    pub loading: LoadingCounter,
 
     // Image textures.
     pub textures: HashMap<String, TextureHandle>,
@@ -109,9 +102,6 @@ pub struct App {
     pub entity_state: EntityState,
     pub people_state: PeopleState,
     pub pubchem_state: PubchemState,
-
-    // Loading state.
-    pub in_flight: i32,
 }
 
 impl App {
@@ -127,10 +117,6 @@ impl App {
         cc.egui_ctx.set_fonts(fonts);
 
         log::set_max_level(log::LevelFilter::Debug);
-
-        // Create application channel.
-        let channel_channel = channel::<i32>(1024);
-        let (channel_sender, channel_receiver) = channel_channel.split();
 
         // Create application state and visual.
         let state = ApplicationState::new(&rust_i18n::locale());
@@ -237,8 +223,7 @@ impl App {
             create_entity_form,
             update_person_form,
 
-            channel_sender,
-            channel_receiver,
+            loading: LoadingCounter::default(),
             textures,
 
             version_info: SharedVersionInfo::default(),
@@ -251,14 +236,7 @@ impl App {
             entity_state: EntityState::default(),
             people_state: PeopleState::default(),
             pubchem_state: PubchemState::default(),
-
-            in_flight: 0,
         }
-    }
-
-    /// Returns the in-flight counter sender.
-    fn sender(&self) -> Sender<i32> {
-        self.channel_sender.clone()
     }
 
     // Check if the user has permission to perform an action on a given entity.
@@ -609,16 +587,8 @@ impl eframe::App for App {
         START.call_once(|| {
             // Init statics.
             let visual = &ui.visuals();
-            let widgets = &visual.widgets;
             let selection = &visual.selection;
 
-            HOVERED_BG_COLOR.get_or_init(|| visual.widgets.inactive.bg_fill);
-            SELECTED_BG_COLOR.get_or_init(|| visual.selection.bg_fill);
-            NORMAL_BG_COLOR.get_or_init(|| visual.window_fill);
-            FAINT_BG_COLOR.get_or_init(|| visual.faint_bg_color);
-            WEAK_TEXT_COLOR.get_or_init(|| visual.weak_text_color.unwrap_or_default());
-            NORMAL_STROKE.get_or_init(|| widgets.noninteractive.bg_stroke);
-            HOVERED_STROKE.get_or_init(|| widgets.hovered.fg_stroke);
             SELECTED_STROKE.get_or_init(|| selection.stroke);
             SELECT2_BORDER_WHEN_SELECTED_STROKE.get_or_init(|| Stroke {
                 width: 4.0,
@@ -639,7 +609,7 @@ impl eframe::App for App {
             self.pubchem_state.replaced_product_widget.selected_layout = select2_selected_layout();
 
             // Get connected user.
-            get_connected_user(Arc::clone(&self.connected_user), self.sender());
+            get_connected_user(Arc::clone(&self.connected_user), self.loading.clone());
 
             // Get products.
             let mut request_filter = self.get_request_filter();
@@ -650,21 +620,14 @@ impl eframe::App for App {
                 &request_filter,
                 Arc::clone(&self.product_state.products),
                 false,
-                self.sender(),
+                self.loading.clone(),
             );
 
             // Get version info.
-            get_version_info(Arc::clone(&self.version_info), self.sender());
+            get_version_info(Arc::clone(&self.version_info), self.loading.clone());
         });
 
-        // Drain all pending loading-counter messages.
-        while let Ok(Some(delta)) = self.channel_receiver.recv(Some(Duration::ZERO)) {
-            self.in_flight += delta;
-            if self.in_flight < 0 {
-                self.in_flight = 0;
-            }
-        }
-        if self.in_flight == 0 {
+        if !self.loading.is_loading() {
             let ctx = ui.ctx();
             ctx.request_repaint();
         }
@@ -796,7 +759,7 @@ impl eframe::App for App {
                         &request_filter,
                         Arc::clone(&self.product_state.products),
                         append,
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
                 Action::GetStorages(append) => {
@@ -806,13 +769,12 @@ impl eframe::App for App {
                         &request_filter,
                         Arc::clone(&self.storage_state.storages),
                         append,
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
                 Action::GetStorelocations => {
                     get_store_locations(
                         &RequestFilter {
-                            // limit: Some(SEARCH_LIMIT),
                             search: Some(self.store_location_state.search_store_location.clone()),
                             entity: self
                                 .store_location_state
@@ -831,13 +793,12 @@ impl eframe::App for App {
                         },
                         Arc::clone(&self.store_location_state.store_locations),
                         false,
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
                 Action::GetEntities => {
                     get_entities(
                         &RequestFilter {
-                            // limit: Some(SEARCH_LIMIT),
                             search: Some(self.entity_state.search_entity.clone()),
                             person: self
                                 .entity_state
@@ -845,12 +806,11 @@ impl eframe::App for App {
                                 .as_ref()
                                 .map(|(person_id, _)| *person_id),
                             order: SortOrder::from(&self.entity_state.entities_order),
-                            // order_by: Some(self.store_locations_order_by.to_string()),
                             ..Default::default()
                         },
                         Arc::clone(&self.entity_state.entities),
                         false,
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
                 Action::None => {}
@@ -858,14 +818,14 @@ impl eframe::App for App {
                     get_pubchem_autocomplete(
                         &self.pubchem_state.pubchem_search,
                         Arc::clone(&self.pubchem_state.pubchem_autocomplete),
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
                 Action::GetPubchemProduct => {
                     get_pubchem_product(
                         &self.pubchem_state.pubchem_search_name_clicked,
                         Arc::clone(&self.pubchem_state.pubchem_product),
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
                 Action::GetPermissions => {
@@ -881,7 +841,7 @@ impl eframe::App for App {
                         "exportproducts",
                         &request_filter,
                         Arc::clone(&self.product_state.export_products),
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
                 Action::ResetSearchFilters => {
@@ -891,7 +851,7 @@ impl eframe::App for App {
                     save_product(
                         &product,
                         Arc::clone(&self.product_state.saved_product_id),
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
                 Action::CreateStorage {
@@ -904,7 +864,7 @@ impl eframe::App for App {
                         nb_items,
                         identical_barecode,
                         Arc::clone(&self.storage_state.saved_storage_ids),
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
                 Action::UpdateStorage(storage) => {
@@ -913,7 +873,7 @@ impl eframe::App for App {
                         1,
                         false,
                         Arc::clone(&self.storage_state.saved_storage_ids),
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
                 Action::ToggleStorageArchive {
@@ -925,14 +885,14 @@ impl eframe::App for App {
                         archived,
                         self.storage_state.storages_show_archives,
                         Arc::clone(&self.storage_state.storages),
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
                 Action::DeleteStorage(storage_id) => {
                     delete_storage(
                         storage_id,
                         Arc::clone(&self.storage_state.storages),
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
                 Action::ToggleBorrowing {
@@ -947,7 +907,7 @@ impl eframe::App for App {
                         borrower_email,
                         &comment,
                         Arc::clone(&self.storage_state.storages),
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
                 Action::ToggleBookmark(product_id) => {
@@ -955,14 +915,14 @@ impl eframe::App for App {
                         product_id,
                         Arc::clone(&self.product_state.products),
                         matches!(self.state.active_page, Page::BookmarkList),
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
                 Action::GetStock(product_id) => {
                     get_stock(
                         product_id,
                         Arc::clone(&self.product_state.stock),
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
                 Action::SaveStoreLocation(store_location) => {
@@ -972,7 +932,7 @@ impl eframe::App for App {
                         store_location.store_location_id,
                         store_location.store_location_name.clone(),
                         Arc::clone(&self.store_location_state.changed_store_location_id),
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
                 Action::DeleteStoreLocation(store_location_id) => {
@@ -980,7 +940,7 @@ impl eframe::App for App {
                         "store_locations",
                         store_location_id,
                         Arc::clone(&self.store_location_state.changed_store_location_id),
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
                 Action::SaveEntity(entity) => {
@@ -990,7 +950,7 @@ impl eframe::App for App {
                         entity.entity_id,
                         entity.entity_name.clone(),
                         Arc::clone(&self.entity_state.changed_entity_id),
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
                 Action::ImportPubchemProduct(replaced_product_id) => {
@@ -1005,7 +965,7 @@ impl eframe::App for App {
                             &pubchem_product,
                             replaced_product_id,
                             Arc::clone(&self.product_state.saved_product_id),
-                            self.sender(),
+                            self.loading.clone(),
                         );
                     }
                 }
@@ -1014,7 +974,7 @@ impl eframe::App for App {
                         "products",
                         product_id,
                         Arc::clone(&self.product_state.deleted_product_id),
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
                 Action::DeleteEntity(entity_id) => {
@@ -1022,7 +982,7 @@ impl eframe::App for App {
                         "entities",
                         entity_id,
                         Arc::clone(&self.entity_state.changed_entity_id),
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
                 Action::SavePerson(person) => {
@@ -1032,7 +992,7 @@ impl eframe::App for App {
                         person.person_id,
                         person.person_email.clone(),
                         Arc::clone(&self.people_state.changed_person_id),
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
                 Action::DeletePerson(person_id) => {
@@ -1040,7 +1000,7 @@ impl eframe::App for App {
                         "people",
                         person_id,
                         Arc::clone(&self.people_state.changed_person_id),
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
                 Action::ExportStorages => {
@@ -1050,7 +1010,7 @@ impl eframe::App for App {
                         "exportstorages",
                         &request_filter,
                         Arc::clone(&self.storage_state.export_storages),
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
                 Action::PrintStorageLabels => {
@@ -1064,13 +1024,12 @@ impl eframe::App for App {
                         &request_filter,
                         Arc::clone(&self.storage_state.label_storages),
                         false,
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
                 Action::GetPeople => {
                     get_people(
                         &RequestFilter {
-                            // limit: Some(SEARCH_LIMIT),
                             search: Some(self.people_state.search_person.clone()),
                             entity: self
                                 .people_state
@@ -1078,131 +1037,15 @@ impl eframe::App for App {
                                 .as_ref()
                                 .map(|(entity_id, _)| *entity_id),
                             order: SortOrder::from(&self.people_state.people_order),
-                            // order_by: Some(self.store_locations_order_by.to_string()),
                             ..Default::default()
                         },
                         Arc::clone(&self.people_state.people),
                         false,
-                        self.sender(),
+                        self.loading.clone(),
                     );
                 }
             }
         }
-
-        // Check loading state of select2 widgets.
-        self.search_form
-            .search_store_location_widget
-            .check_loading();
-        self.search_form.search_name_widget.check_loading();
-        self.search_form.search_entity_widget.check_loading();
-        self.search_form.search_category_widget.check_loading();
-        self.search_form
-            .search_empirical_formula_widget
-            .check_loading();
-        self.search_form
-            .search_hazard_statement_widget
-            .check_loading();
-        self.search_form
-            .search_precautionary_statement_widget
-            .check_loading();
-        self.search_form.search_symbol_widget.check_loading();
-        self.search_form.search_tag_widget.check_loading();
-        self.search_form.search_cas_number_widget.check_loading();
-        self.search_form.search_producer_ref_widget.check_loading();
-        self.search_form.search_signal_word_widget.check_loading();
-
-        self.create_product_form
-            .create_product_tag_widget
-            .check_loading();
-        self.create_product_form
-            .create_product_category_widget
-            .check_loading();
-        self.create_product_form
-            .create_product_name_widget
-            .check_loading();
-        self.create_product_form
-            .create_product_synonym_widget
-            .check_loading();
-        self.create_product_form
-            .create_product_empirical_formula_widget
-            .check_loading();
-        self.create_product_form
-            .create_product_linear_formula_widget
-            .check_loading();
-        self.create_product_form
-            .create_product_cas_number_widget
-            .check_loading();
-        self.create_product_form
-            .create_product_ce_number_widget
-            .check_loading();
-        self.create_product_form
-            .create_product_unit_molecular_weight_widget
-            .check_loading();
-        self.create_product_form
-            .create_product_unit_temperature_widget
-            .check_loading();
-        self.create_product_form
-            .create_product_physical_state_widget
-            .check_loading();
-        self.create_product_form
-            .create_product_class_of_compound_widget
-            .check_loading();
-        self.create_product_form
-            .create_product_signal_word_widget
-            .check_loading();
-        self.create_product_form
-            .create_product_symbol_widget
-            .check_loading();
-        self.create_product_form
-            .create_product_hazard_statement_widget
-            .check_loading();
-        self.create_product_form
-            .create_product_precautionary_statement_widget
-            .check_loading();
-        self.create_product_form
-            .create_product_unit_concentration_widget
-            .check_loading();
-        self.create_product_form
-            .create_product_producer_widget
-            .check_loading();
-        self.create_product_form
-            .create_product_producer_ref_widget
-            .check_loading();
-        self.create_product_form
-            .create_product_supplier_widget
-            .check_loading();
-        self.create_product_form
-            .create_product_supplier_refs_widget
-            .check_loading();
-
-        self.create_storage_form
-            .create_storage_store_location_widget
-            .check_loading();
-        self.create_storage_form
-            .create_storage_supplier_widget
-            .check_loading();
-        self.create_storage_form
-            .create_storage_unit_quantity_widget
-            .check_loading();
-        self.create_storage_form
-            .create_storage_unit_concentration_widget
-            .check_loading();
-        self.borrow_storage_form
-            .borrow_storage_borrower_widget
-            .check_loading();
-        self.create_store_location_form
-            .create_store_location_entity_widget
-            .check_loading();
-        self.create_store_location_form
-            .create_store_location_parent_widget
-            .check_loading();
-        self.create_entity_form
-            .create_entity_managers_widget
-            .check_loading();
-        self.update_person_form
-            .person_entities_widget
-            .check_loading();
-        self.pubchem_state.replaced_product_widget.check_loading();
 
         // Print the labels of the storages the backend sent.
         let label_storages = self
@@ -1232,7 +1075,7 @@ impl eframe::App for App {
         let ctx = ui.ctx();
 
         // Foreground loading overlay.
-        if self.in_flight > 0 {
+        if self.loading.is_loading() {
             let screen_rect = ctx.viewport_rect();
 
             // keep repainting so spinner animates
@@ -1257,7 +1100,7 @@ impl eframe::App for App {
                         .show(ui, |ui| ui.label(t!("wait_user_info")));
                 }
             }
-            Err(e) => log::error!("{e}"),
+            Err(e) => elog!(error, e),
         }
 
         crate::utils::pointing_hand_on_clickable(ui.ctx());

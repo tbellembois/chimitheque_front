@@ -1,8 +1,8 @@
+use crate::types::LoadingCounter;
 use crate::{elog, keycloak::get_token, types::SharedPerson};
 use chimitheque_types::person::Person;
-use wasm_rs_shared_channel::spsc::Sender;
 
-pub fn get_connected_user(shared_maybe_person: SharedPerson, channel_sender: Sender<i32>) {
+pub fn get_connected_user(shared_maybe_person: SharedPerson, loading: LoadingCounter) {
     let request = ehttp::Request::get(format!(
         "{}{}connecteduser",
         crate::config::BACKEND_BASE_URL.as_str(),
@@ -16,7 +16,7 @@ pub fn get_connected_user(shared_maybe_person: SharedPerson, channel_sender: Sen
         ("Content-Type", "application/json; charset=UTF-8;"),
     ]));
 
-    let _ = channel_sender.send(&1_i32);
+    loading.start();
 
     elog!(info, "getting connected user");
 
@@ -46,7 +46,7 @@ pub fn get_connected_user(shared_maybe_person: SharedPerson, channel_sender: Sen
             }
         }
 
-        let _ = channel_sender.send(&(-1_i32));
+        loading.done();
 
         elog!(info, "getting connected user \u{E06C} done".to_string());
     });

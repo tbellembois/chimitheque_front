@@ -1,3 +1,4 @@
+use crate::types::LoadingCounter;
 use crate::{
     elog,
     error::apperror::AppError,
@@ -5,7 +6,6 @@ use crate::{
     types::{SharedStorageAndCountList, SharedStorageIds},
 };
 use chimitheque_types::{requestfilter::RequestFilter, storage::Storage};
-use wasm_rs_shared_channel::spsc::Sender;
 
 fn build_request(request_filter: &RequestFilter) -> ehttp::Request {
     ehttp::Request::get(format!(
@@ -26,12 +26,12 @@ pub fn get_storages(
     request_filter: &RequestFilter,
     shared_maybe_storages_and_count: SharedStorageAndCountList,
     append: bool,
-    channel_sender: Sender<i32>,
+    loading: LoadingCounter,
 ) {
     let offset = request_filter.offset.unwrap_or_default();
     let request = build_request(request_filter);
 
-    let _ = channel_sender.send(&1_i32);
+    loading.start();
 
     elog!(info, format!("getting storages (offset: {offset})"));
 
@@ -75,7 +75,7 @@ pub fn get_storages(
             }
         }
 
-        let _ = channel_sender.send(&(-1_i32));
+        loading.done();
 
         elog!(
             info,
@@ -93,7 +93,7 @@ pub fn save_storage(
     nb_items: u64,
     identical_barecode: bool,
     shared_saved_storage_ids: SharedStorageIds,
-    channel_sender: Sender<i32>,
+    loading: LoadingCounter,
 ) {
     let product_name = storage.product.name.name_label.clone();
     let (verb, url) = match storage.storage_id {
@@ -137,7 +137,7 @@ pub fn save_storage(
     }
     .with_headers(headers);
 
-    let _ = channel_sender.send(&1_i32);
+    loading.start();
 
     elog!(info, format!("{verb} storage(s) of {product_name}"));
 
@@ -164,7 +164,7 @@ pub fn save_storage(
             }
         }
 
-        let _ = channel_sender.send(&(-1_i32));
+        loading.done();
 
         elog!(
             info,
@@ -181,7 +181,7 @@ pub fn toggle_storage_archive(
     archived: bool,
     show_archives: bool,
     shared_storages: SharedStorageAndCountList,
-    channel_sender: Sender<i32>,
+    loading: LoadingCounter,
 ) {
     let (method, path, verb) = if archived {
         (ehttp::Method::PUT, "unarchive", "restoring")
@@ -198,7 +198,7 @@ pub fn toggle_storage_archive(
         ),
         format!("{verb} storage {storage_id}"),
         shared_storages,
-        channel_sender,
+        loading,
         move |storages| {
             if archived || show_archives {
                 if let Some(storage) = storages
@@ -220,7 +220,7 @@ pub fn toggle_storage_archive(
 pub fn delete_storage(
     storage_id: u64,
     shared_storages: SharedStorageAndCountList,
-    channel_sender: Sender<i32>,
+    loading: LoadingCounter,
 ) {
     send_and_update_storages(
         ehttp::Method::DELETE,
@@ -231,7 +231,7 @@ pub fn delete_storage(
         ),
         format!("deleting storage {storage_id}"),
         shared_storages,
-        channel_sender,
+        loading,
         move |storages| remove_storage(storages, storage_id),
     );
 }
@@ -256,7 +256,7 @@ pub(crate) fn send_and_update_storages(
     url: String,
     what: String,
     shared_storages: SharedStorageAndCountList,
-    channel_sender: Sender<i32>,
+    loading: LoadingCounter,
     update: impl FnOnce(&mut (Vec<Storage>, u64)) + Send + 'static,
 ) {
     let mut request = ehttp::Request::get(url).with_headers(ehttp::Headers::new(&[(
@@ -265,7 +265,7 @@ pub(crate) fn send_and_update_storages(
     )]));
     request.method = method;
 
-    let _ = channel_sender.send(&1_i32);
+    loading.start();
 
     elog!(info, what.clone());
 
@@ -285,7 +285,7 @@ pub(crate) fn send_and_update_storages(
             Err(e) => elog!(error, format!("{e}")),
         }
 
-        let _ = channel_sender.send(&(-1_i32));
+        loading.done();
 
         elog!(info, format!("{what} \u{E06C} done"));
     });

@@ -8,6 +8,7 @@ use chimitheque_types::versioninfo::VersionInfo;
 use chimitheque_types::{entity::Entity, product::Product, storelocation::StoreLocation};
 use serde::{Deserialize, Serialize};
 use std::fmt::Display;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 pub type SharedString = Arc<Mutex<Option<String>>>;
@@ -146,5 +147,31 @@ impl From<&GenericOrder> for chimitheque_types::sortorder::SortOrder {
             GenericOrder::Asc => Self::Asc,
             GenericOrder::Desc => Self::Desc,
         }
+    }
+}
+
+/// The number of backend requests in progress, for the loading spinner. The
+/// API functions call [`Self::start`] when they send a request and
+/// [`Self::done`] when its answer arrives.
+#[derive(Clone, Default)]
+pub struct LoadingCounter(Arc<AtomicUsize>);
+
+impl LoadingCounter {
+    /// Counts a request sent.
+    pub fn start(&self) {
+        self.0.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// Counts a request answered.
+    pub fn done(&self) {
+        // Never below zero.
+        let _ = self
+            .0
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_sub(1));
+    }
+
+    /// Whether requests are in progress.
+    pub fn is_loading(&self) -> bool {
+        self.0.load(Ordering::Relaxed) > 0
     }
 }

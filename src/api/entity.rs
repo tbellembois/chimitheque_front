@@ -1,7 +1,7 @@
+use crate::types::LoadingCounter;
 use crate::{elog, keycloak::get_token, types::SharedEntityAndCountList};
 use chimitheque_types::{entity::Entity, requestfilter::RequestFilter};
 use egui_select2::select2::{SelectItem, SelectItems, SharedSelect2Items};
-use wasm_rs_shared_channel::spsc::Sender;
 
 fn build_request(request_filter: &RequestFilter) -> ehttp::Request {
     ehttp::Request::get(format!(
@@ -22,12 +22,12 @@ pub fn get_entities(
     request_filter: &RequestFilter,
     shared_maybe_entities_and_count: SharedEntityAndCountList,
     append: bool,
-    channel_sender: Sender<i32>,
+    loading: LoadingCounter,
 ) {
     let offset = request_filter.offset.unwrap_or_default();
     let request = build_request(request_filter);
 
-    let _ = channel_sender.send(&1_i32);
+    loading.start();
 
     elog!(info, format!("getting entities (offset: {offset})"));
 
@@ -73,7 +73,7 @@ pub fn get_entities(
             }
         }
 
-        let _ = channel_sender.send(&(-1_i32));
+        loading.done();
 
         elog!(
             info,

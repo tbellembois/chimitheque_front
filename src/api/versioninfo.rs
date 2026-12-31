@@ -1,8 +1,8 @@
+use crate::types::LoadingCounter;
 use crate::{elog, keycloak::get_token, types::SharedVersionInfo};
 use chimitheque_types::versioninfo::VersionInfo;
-use wasm_rs_shared_channel::spsc::Sender;
 
-pub fn get_version_info(shared_maybe_version_info: SharedVersionInfo, channel_sender: Sender<i32>) {
+pub fn get_version_info(shared_maybe_version_info: SharedVersionInfo, loading: LoadingCounter) {
     let request = ehttp::Request::get(format!(
         "{}{}versioninfo",
         crate::config::BACKEND_BASE_URL.as_str(),
@@ -16,7 +16,7 @@ pub fn get_version_info(shared_maybe_version_info: SharedVersionInfo, channel_se
         ("Content-Type", "application/json; charset=UTF-8;"),
     ]));
 
-    let _ = channel_sender.send(&1_i32);
+    loading.start();
 
     elog!(info, "getting version info");
 
@@ -46,7 +46,7 @@ pub fn get_version_info(shared_maybe_version_info: SharedVersionInfo, channel_se
             }
         }
 
-        let _ = channel_sender.send(&(-1_i32));
+        loading.done();
 
         elog!(info, "getting version info \u{E06C} done".to_string());
     });

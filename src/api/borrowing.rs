@@ -1,7 +1,7 @@
+use crate::types::LoadingCounter;
 use crate::{api::storage::send_and_update_storages, types::SharedStorageAndCountList};
 use chimitheque_types::{borrowing::Borrowing, person::Person};
 use std::fmt::Write;
-use wasm_rs_shared_channel::spsc::Sender;
 
 /// Lends the storage `storage_id` to the person `borrower_id`, of email
 /// `borrower_email`, with the `comment`, or returns it when it is borrowed,
@@ -13,7 +13,7 @@ pub fn toggle_borrowing(
     borrower_email: String,
     comment: &str,
     shared_storages: SharedStorageAndCountList,
-    channel_sender: Sender<i32>,
+    loading: LoadingCounter,
 ) {
     // The comment, percent-encoded for the query.
     let comment_query = comment.bytes().fold(String::new(), |mut query, byte| {
@@ -35,7 +35,7 @@ pub fn toggle_borrowing(
         ),
         format!("toggling borrowing of storage {storage_id}"),
         shared_storages,
-        channel_sender,
+        loading,
         move |storages| {
             if let Some(storage) = storages
                 .0

@@ -1,3 +1,4 @@
+use crate::types::LoadingCounter;
 use crate::{
     elog,
     error::apperror::AppError,
@@ -5,7 +6,6 @@ use crate::{
     types::{SharedChangedItemId, SharedString},
 };
 use chimitheque_types::requestfilter::RequestFilter;
-use wasm_rs_shared_channel::spsc::Sender;
 
 /// The URL of the backend `path`, e.g. `entities/1`.
 fn backend_url(path: &str) -> String {
@@ -33,7 +33,7 @@ pub(crate) fn save_item(
     id: Option<u64>,
     name: String,
     shared_changed_id: SharedChangedItemId,
-    channel_sender: Sender<i32>,
+    loading: LoadingCounter,
 ) {
     match id {
         Some(id) => send_item(
@@ -43,7 +43,7 @@ pub(crate) fn save_item(
             "updating",
             name,
             shared_changed_id,
-            channel_sender,
+            loading,
         ),
         None => send_item(
             item,
@@ -52,7 +52,7 @@ pub(crate) fn save_item(
             "creating",
             name,
             shared_changed_id,
-            channel_sender,
+            loading,
         ),
     }
 }
@@ -68,7 +68,7 @@ pub(crate) fn send_item(
     verb: &'static str,
     name: String,
     shared_changed_id: SharedChangedItemId,
-    channel_sender: Sender<i32>,
+    loading: LoadingCounter,
 ) {
     let body = match serde_json::to_vec(item) {
         Ok(body) => body,
@@ -85,7 +85,7 @@ pub(crate) fn send_item(
     ]);
     let request = method(backend_url(path), body).with_headers(headers);
 
-    let _ = channel_sender.send(&1_i32);
+    loading.start();
 
     elog!(info, format!("{verb} {path} {name}"));
 
@@ -102,7 +102,7 @@ pub(crate) fn send_item(
             Err(e) => elog!(error, format!("{e}")),
         }
 
-        let _ = channel_sender.send(&(-1_i32));
+        loading.done();
 
         elog!(info, format!("{verb} {path} {name} \u{E06C} done"));
     });
@@ -115,7 +115,7 @@ pub(crate) fn export_csv(
     path: &'static str,
     request_filter: &RequestFilter,
     shared_csv: SharedString,
-    channel_sender: Sender<i32>,
+    loading: LoadingCounter,
 ) {
     let mut request_filter = request_filter.clone();
     request_filter.offset = None;
@@ -124,7 +124,7 @@ pub(crate) fn export_csv(
     let request = ehttp::Request::get(backend_url(&format!("{path}{request_filter}")))
         .with_headers(ehttp::Headers::new(&[(authorization, token.as_str())]));
 
-    let _ = channel_sender.send(&1_i32);
+    loading.start();
 
     elog!(info, format!("exporting {path}"));
 
@@ -149,7 +149,7 @@ pub(crate) fn export_csv(
             Err(e) => elog!(error, e.clone()),
         }
 
-        let _ = channel_sender.send(&(-1_i32));
+        loading.done();
 
         elog!(info, format!("exporting {path} \u{E06C} done"));
     });
@@ -161,14 +161,14 @@ pub(crate) fn delete_item(
     path: &str,
     id: u64,
     shared_changed_id: SharedChangedItemId,
-    channel_sender: Sender<i32>,
+    loading: LoadingCounter,
 ) {
     let (authorization, token) = authorization_header();
     let mut request = ehttp::Request::get(backend_url(&format!("{path}/{id}")))
         .with_headers(ehttp::Headers::new(&[(authorization, token.as_str())]));
     request.method = ehttp::Method::DELETE;
 
-    let _ = channel_sender.send(&1_i32);
+    loading.start();
 
     elog!(info, format!("deleting {path} {id}"));
 
@@ -185,7 +185,7 @@ pub(crate) fn delete_item(
             Err(e) => elog!(error, format!("{e}")),
         }
 
-        let _ = channel_sender.send(&(-1_i32));
+        loading.done();
 
         elog!(info, format!("deleting {path} {id} \u{E06C} done"));
     });

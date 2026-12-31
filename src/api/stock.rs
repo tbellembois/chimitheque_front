@@ -1,10 +1,10 @@
+use crate::types::LoadingCounter;
 use crate::{elog, keycloak::get_token, types::SharedStock};
 use chimitheque_types::stock::Stock;
-use wasm_rs_shared_channel::spsc::Sender;
 
 /// Gets the stock of the product `product_id`, one line per store location
 /// and base unit, and sets `shared_stock` to it.
-pub fn get_stock(product_id: u64, shared_stock: SharedStock, channel_sender: Sender<i32>) {
+pub fn get_stock(product_id: u64, shared_stock: SharedStock, loading: LoadingCounter) {
     let request = ehttp::Request::get(format!(
         "{}{}stocks/{product_id}",
         crate::config::BACKEND_BASE_URL.as_str(),
@@ -18,7 +18,7 @@ pub fn get_stock(product_id: u64, shared_stock: SharedStock, channel_sender: Sen
         ("Content-Type", "application/json; charset=UTF-8;"),
     ]));
 
-    let _ = channel_sender.send(&1_i32);
+    loading.start();
 
     elog!(info, format!("getting stock of product {product_id}"));
 
@@ -38,7 +38,7 @@ pub fn get_stock(product_id: u64, shared_stock: SharedStock, channel_sender: Sen
             }
         }
 
-        let _ = channel_sender.send(&(-1_i32));
+        loading.done();
 
         elog!(
             info,

@@ -1,10 +1,10 @@
+use crate::types::LoadingCounter;
 use crate::{
     elog,
     keycloak::get_token,
     types::{SharedProductId, SharedPubchemProduct},
 };
 use chimitheque_types::pubchemproduct::PubchemProduct;
-use wasm_rs_shared_channel::spsc::Sender;
 
 fn build_request(name: &String) -> ehttp::Request {
     ehttp::Request::get(format!(
@@ -24,12 +24,12 @@ fn build_request(name: &String) -> ehttp::Request {
 pub fn get_pubchem_product(
     name: &String,
     shared_maybe_pubchem_product: SharedPubchemProduct,
-    channel_sender: Sender<i32>,
+    loading: LoadingCounter,
 ) {
     let request = build_request(name);
     let name_clone = name.clone();
 
-    let _ = channel_sender.send(&1_i32);
+    loading.start();
 
     elog!(info, format!("getting pubchem product with {name}"));
 
@@ -59,7 +59,7 @@ pub fn get_pubchem_product(
             }
         }
 
-        let _ = channel_sender.send(&(-1_i32));
+        loading.done();
 
         elog!(
             info,
@@ -75,7 +75,7 @@ pub fn import_pubchem_product(
     pubchem_product: &PubchemProduct,
     replaced_product_id: Option<u64>,
     shared_saved_product_id: SharedProductId,
-    channel_sender: Sender<i32>,
+    loading: LoadingCounter,
 ) {
     let name = pubchem_product.name.clone().unwrap_or_default();
     match replaced_product_id {
@@ -86,7 +86,7 @@ pub fn import_pubchem_product(
             "replacing with pubchem",
             name,
             shared_saved_product_id,
-            channel_sender,
+            loading,
         ),
         None => crate::api::send_item(
             pubchem_product,
@@ -95,7 +95,7 @@ pub fn import_pubchem_product(
             "importing from pubchem",
             name,
             shared_saved_product_id,
-            channel_sender,
+            loading,
         ),
     }
 }

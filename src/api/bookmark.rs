@@ -1,7 +1,7 @@
+use crate::types::LoadingCounter;
 use crate::{
     elog, error::apperror::AppError, keycloak::get_token, types::SharedProductAndCountList,
 };
-use wasm_rs_shared_channel::spsc::Sender;
 
 /// Bookmarks the product `product_id` for the connected user, or removes its
 /// bookmark, and once the backend did it, toggles `product_has_bookmark` of
@@ -11,7 +11,7 @@ pub fn toggle_bookmark(
     product_id: u64,
     shared_products: SharedProductAndCountList,
     bookmarks_only: bool,
-    channel_sender: Sender<i32>,
+    loading: LoadingCounter,
 ) {
     let request = ehttp::Request::put(
         format!(
@@ -26,7 +26,7 @@ pub fn toggle_bookmark(
         format!("Bearer {}", get_token().unwrap_or_default()).as_str(),
     )]));
 
-    let _ = channel_sender.send(&1_i32);
+    loading.start();
 
     elog!(info, format!("toggling bookmark of product {product_id}"));
 
@@ -55,7 +55,7 @@ pub fn toggle_bookmark(
             Err(e) => elog!(error, format!("{e}")),
         }
 
-        let _ = channel_sender.send(&(-1_i32));
+        loading.done();
 
         elog!(
             info,

@@ -1,3 +1,4 @@
+use crate::types::LoadingCounter;
 use crate::{
     elog,
     keycloak::get_token,
@@ -5,7 +6,6 @@ use crate::{
 };
 use chimitheque_types::{product::Product, requestfilter::RequestFilter};
 use egui_select2::select2::{SelectItem, SelectItems, SharedSelect2Items};
-use wasm_rs_shared_channel::spsc::Sender;
 
 fn build_request(request_filter: &RequestFilter) -> ehttp::Request {
     ehttp::Request::get(format!(
@@ -27,7 +27,7 @@ fn build_request(request_filter: &RequestFilter) -> ehttp::Request {
 pub fn save_product(
     product: &Product,
     shared_saved_product_id: SharedProductId,
-    channel_sender: Sender<i32>,
+    loading: LoadingCounter,
 ) {
     let product_name = product.name.name_label.clone();
     let (verb, url) = match product.product_id {
@@ -71,7 +71,7 @@ pub fn save_product(
     }
     .with_headers(headers);
 
-    let _ = channel_sender.send(&1_i32);
+    loading.start();
 
     elog!(info, format!("{verb} product {product_name}"));
 
@@ -98,7 +98,7 @@ pub fn save_product(
             }
         }
 
-        let _ = channel_sender.send(&(-1_i32));
+        loading.done();
 
         elog!(info, format!("{verb} product {product_name} \u{E06C} done"));
     });
@@ -108,12 +108,12 @@ pub fn get_products(
     request_filter: &RequestFilter,
     shared_maybe_products_and_count: SharedProductAndCountList,
     append: bool,
-    channel_sender: Sender<i32>,
+    loading: LoadingCounter,
 ) {
     let offset = request_filter.offset.unwrap_or_default();
     let request = build_request(request_filter);
 
-    let _ = channel_sender.send(&1_i32);
+    loading.start();
 
     elog!(info, format!("getting products (offset: {offset})"));
 
@@ -157,7 +157,7 @@ pub fn get_products(
             }
         }
 
-        let _ = channel_sender.send(&(-1_i32));
+        loading.done();
 
         elog!(
             info,

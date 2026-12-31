@@ -1,6 +1,6 @@
+use crate::types::LoadingCounter;
 use crate::{elog, keycloak::get_token, types::SharedPubchemAutocomplete};
 use chimitheque_types::pubchem::Autocomplete;
-use wasm_rs_shared_channel::spsc::Sender;
 
 fn build_request(name: &String) -> ehttp::Request {
     ehttp::Request::get(format!(
@@ -20,12 +20,12 @@ fn build_request(name: &String) -> ehttp::Request {
 pub fn get_pubchem_autocomplete(
     name: &String,
     shared_maybe_pubchem_autocomplete: SharedPubchemAutocomplete,
-    channel_sender: Sender<i32>,
+    loading: LoadingCounter,
 ) {
     let request = build_request(name);
     let name_clone = name.clone();
 
-    let _ = channel_sender.send(&1_i32);
+    loading.start();
 
     elog!(info, format!("getting pubchem autocomplete for {name}"));
 
@@ -56,7 +56,7 @@ pub fn get_pubchem_autocomplete(
             }
         }
 
-        let _ = channel_sender.send(&(-1_i32));
+        loading.done();
 
         elog!(
             info,

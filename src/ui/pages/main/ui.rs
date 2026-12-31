@@ -22,18 +22,6 @@ const LOGO_HEIGHT: f32 = 50.0;
 const SCANNER_ICON_SIZE: f32 = 40.0;
 
 pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-    // ui.label(format!(
-    //     "central_panel_rect: {:?}",
-    //     app.state.central_panel_rect
-    // ));
-    // ui.label(format!("top_panel_rect: {:?}", app.state.top_panel_rect));
-    // ui.label(format!(
-    //     "bottom_panel_rect: {:?}",
-    //     app.state.bottom_panel_rect
-    // ));
-    // let viewport_rect = ui.viewport_rect();
-    // ui.label(format!("viewport_rect: {:?}", viewport_rect));
-
     let app_top_margin = APP_TOP_MARGIN;
     let app_side_margin = APP_SIDE_MARGIN;
     let header_bottom_margin = HEADER_BOTTOM_MARGIN;

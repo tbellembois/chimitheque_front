@@ -1,12 +1,6 @@
 [watch]
 watch = ["index.html", "src", "../src", "../locales", "../Cargo.toml"]
 
-# wasm-rs-shared-channel needs SharedArrayBuffer, which browsers only give to
-# cross-origin isolated pages.
-[serve.headers]
-"Cross-Origin-Opener-Policy" = "same-origin"
-"Cross-Origin-Embedder-Policy" = "require-corp"
-
 # The backend API is served from /, next to the page. Trunk can not proxy / itself,
 # so each top level route of the backend used by the frontend is listed here.
 [[proxy]]
