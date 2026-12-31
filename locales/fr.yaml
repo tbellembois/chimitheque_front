@@ -350,6 +350,7 @@ update_person_form_manager_role: "les permissions sur les produits viennent du r
 update_person_form_manager: "gestionnaire"
 update_person_form_write_products: "écrire les produits"
 update_person_form_read_restricted_products: "lire les produits restreints"
+update_person_form_read_write_restricted_products: "lire/écrire les produits restreints"
 update_person_form_storages: "stockages de %{entity}"
 update_person_form_storages_none: "aucune"
 update_person_form_storages_read: "lecture"

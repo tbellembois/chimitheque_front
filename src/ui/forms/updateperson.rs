@@ -284,6 +284,13 @@ impl UpdatePersonForm {
                                     .color(hint_color),
                             );
                         } else {
+                            // The restricted products are written too when
+                            // the products are.
+                            let restricted_products_label = if self.person_write_products {
+                                t!("update_person_form_read_write_restricted_products")
+                            } else {
+                                t!("update_person_form_read_restricted_products")
+                            };
                             ui.horizontal_wrapped(|ui| {
                                 for (checked, label) in [
                                     (
@@ -292,7 +299,7 @@ impl UpdatePersonForm {
                                     ),
                                     (
                                         &mut self.person_read_restricted_products,
-                                        t!("update_person_form_read_restricted_products"),
+                                        restricted_products_label,
                                     ),
                                 ] {
                                     filled_frame(ui, *checked, |ui| {

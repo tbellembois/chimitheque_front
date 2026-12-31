@@ -351,6 +351,7 @@ update_person_form_manager_role: "the products permissions come from the manager
 update_person_form_manager: "manager"
 update_person_form_write_products: "write the products"
 update_person_form_read_restricted_products: "read the restricted products"
+update_person_form_read_write_restricted_products: "read/write the restricted products"
 update_person_form_storages: "storages of %{entity}"
 update_person_form_storages_none: "none"
 update_person_form_storages_read: "read"
