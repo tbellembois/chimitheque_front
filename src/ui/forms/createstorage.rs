@@ -229,7 +229,7 @@ impl CreateStorageForm {
             // Only the store locations that can store.
             create_storage_store_location_widget: EguiSelect2::new(
                 Arc::new(|shared_suggestions, limit, offset, query| {
-                    crate::api::storelocation::load_suggestions(
+                    crate::api::suggestions::store_locations(
                         true,
                         None,
                         shared_suggestions,
@@ -248,7 +248,7 @@ impl CreateStorageForm {
             )
             .with_translations_fn(select2_translations("select2_hint_store_location")),
             create_storage_supplier_widget: EguiSelect2::new(
-                Arc::new(crate::api::supplier::load_suggestions),
+                Arc::new(crate::api::suggestions::suppliers),
                 "",
                 None,
                 None,
@@ -260,7 +260,7 @@ impl CreateStorageForm {
             .with_translations_fn(select2_translations("select2_hint_supplier")),
             create_storage_quantity: 0.0,
             create_storage_unit_quantity_widget: EguiSelect2::new(
-                Arc::new(crate::api::unitquantity::load_suggestions),
+                Arc::new(crate::api::suggestions::quantity_units),
                 "",
                 None,
                 None,
@@ -272,7 +272,7 @@ impl CreateStorageForm {
             .with_translations_fn(select2_translations("select2_hint_unit_quantity")),
             create_storage_concentration: 0.0,
             create_storage_unit_concentration_widget: EguiSelect2::new(
-                Arc::new(crate::api::unitconcentration::load_suggestions),
+                Arc::new(crate::api::suggestions::concentration_units),
                 "",
                 None,
                 None,

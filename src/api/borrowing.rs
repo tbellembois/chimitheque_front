@@ -28,10 +28,8 @@ pub fn toggle_borrowing(
 
     send_and_update_storages(
         ehttp::Method::PUT,
-        format!(
-            "{}{}borrows/{storage_id}?borrower_id={borrower_id}&borrowing_comment={comment_query}",
-            crate::config::BACKEND_BASE_URL.as_str(),
-            crate::config::BACKEND_PATH.as_str(),
+        &format!(
+            "borrows/{storage_id}?borrower_id={borrower_id}&borrowing_comment={comment_query}"
         ),
         format!("toggling borrowing of storage {storage_id}"),
         shared_storages,

@@ -1,72 +1,6 @@
-use crate::types::LoadingCounter;
-use crate::{
-    elog,
-    keycloak::get_token,
-    types::{SharedProductId, SharedPubchemProduct},
-};
+use crate::api::send_item;
+use crate::types::{LoadingCounter, SharedProductId};
 use chimitheque_types::pubchemproduct::PubchemProduct;
-
-fn build_request(name: &String) -> ehttp::Request {
-    ehttp::Request::get(format!(
-        "{}{}products/pubchemgetproductbyname/{name}",
-        crate::config::BACKEND_BASE_URL.as_str(),
-        crate::config::BACKEND_PATH.as_str(),
-    ))
-    .with_headers(ehttp::Headers::new(&[
-        (
-            "Authorization",
-            format!("Bearer {}", get_token().unwrap_or_default()).as_str(),
-        ),
-        ("Content-Type", "application/json; charset=UTF-8;"),
-    ]))
-}
-
-pub fn get_pubchem_product(
-    name: &String,
-    shared_maybe_pubchem_product: SharedPubchemProduct,
-    loading: LoadingCounter,
-) {
-    let request = build_request(name);
-    let name_clone = name.clone();
-
-    loading.start();
-
-    elog!(info, format!("getting pubchem product with {name}"));
-
-    ehttp::fetch(request, move |mayerr_response| {
-        match mayerr_response {
-            Ok(response) => {
-                // Acquire lock on current pubchem product.
-                let mut maybe_current_pubchem_product = match shared_maybe_pubchem_product.lock() {
-                    Ok(locked) => locked,
-                    Err(e) => {
-                        elog!(error, format!("{e}"));
-                        return;
-                    }
-                };
-
-                match crate::api::parse_json_response::<PubchemProduct>(&response) {
-                    Ok(response_pubchem_product) => {
-                        *maybe_current_pubchem_product = Some(response_pubchem_product);
-                    }
-                    Err(e) => {
-                        elog!(error, format!("{e}"));
-                    }
-                }
-            }
-            Err(e) => {
-                elog!(error, e.clone());
-            }
-        }
-
-        loading.done();
-
-        elog!(
-            info,
-            format!("getting pubchem product with {name_clone} \u{E06C} done")
-        );
-    });
-}
 
 /// Imports `pubchem_product` as a new product, or as the product
 /// `replaced_product_id` whose data it replaces, and sets
@@ -79,21 +13,19 @@ pub fn import_pubchem_product(
 ) {
     let name = pubchem_product.name.clone().unwrap_or_default();
     match replaced_product_id {
-        Some(product_id) => crate::api::send_item(
+        Some(product_id) => send_item(
             pubchem_product,
-            ehttp::Request::post,
+            ehttp::Method::POST,
             &format!("products/pubchemproduct/{product_id}"),
-            "replacing with pubchem",
-            name,
+            format!("replacing product {product_id} with pubchem {name}"),
             shared_saved_product_id,
             loading,
         ),
-        None => crate::api::send_item(
+        None => send_item(
             pubchem_product,
-            ehttp::Request::post,
+            ehttp::Method::POST,
             "products/pubchemproduct",
-            "importing from pubchem",
-            name,
+            format!("importing from pubchem {name}"),
             shared_saved_product_id,
             loading,
         ),

@@ -59,7 +59,7 @@ impl BorrowStorageForm {
         self.borrow_storage_borrower_widget.selected_layout = select2_selected_layout();
         self.borrow_storage_borrower_widget.load_suggestions =
             Arc::new(move |shared_suggestions, limit, offset, query| {
-                crate::api::people::load_suggestions(
+                crate::api::suggestions::people(
                     entity_id,
                     shared_suggestions,
                     limit,

@@ -190,7 +190,7 @@ impl UpdatePersonForm {
             person_email: String::new(),
             // The entities the connected user can read, several of them.
             person_entities_widget: EguiSelect2::new(
-                Arc::new(crate::api::entity::load_suggestions),
+                Arc::new(crate::api::suggestions::entities),
                 "",
                 None,
                 None,

@@ -12,15 +12,17 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 pub type SharedString = Arc<Mutex<Option<String>>>;
-pub type SharedStoreLocationAndCountList = Arc<Mutex<Option<(Vec<StoreLocation>, u64)>>>;
-pub type SharedEntityAndCountList = Arc<Mutex<Option<(Vec<Entity>, u64)>>>;
-pub type SharedProductAndCountList = Arc<Mutex<Option<(Vec<Product>, u64)>>>;
-pub type SharedStorageAndCountList = Arc<Mutex<Option<(Vec<Storage>, u64)>>>;
+/// Listed items, with the count of all the items matching their filter.
+pub type SharedList<T> = Arc<Mutex<Option<(Vec<T>, u64)>>>;
+pub type SharedStoreLocationAndCountList = SharedList<StoreLocation>;
+pub type SharedEntityAndCountList = SharedList<Entity>;
+pub type SharedProductAndCountList = SharedList<Product>;
+pub type SharedStorageAndCountList = SharedList<Storage>;
 pub type SharedPubchemAutocomplete = Arc<Mutex<Option<Autocomplete>>>;
 pub type SharedPubchemProduct = Arc<Mutex<Option<PubchemProduct>>>;
 pub type SharedPerson = Arc<Mutex<Option<Person>>>;
 pub type SharedPermissionList = Arc<Mutex<Vec<Permission>>>;
-pub type SharedPersonAndCountList = Arc<Mutex<Option<(Vec<Person>, u64)>>>;
+pub type SharedPersonAndCountList = SharedList<Person>;
 pub type SharedVersionInfo = Arc<Mutex<Option<VersionInfo>>>;
 /// Id of the last created or updated product, set when the backend saved it.
 pub type SharedProductId = Arc<Mutex<Option<u64>>>;

@@ -113,7 +113,7 @@ impl CreateStoreLocationForm {
         }
         widget.configuration.disabled = entity_id.is_none();
         widget.load_suggestions = Arc::new(move |shared_suggestions, limit, offset, query| {
-            crate::api::storelocation::load_suggestions(
+            crate::api::suggestions::store_locations(
                 false,
                 entity_id,
                 shared_suggestions,
@@ -178,7 +178,7 @@ impl CreateStoreLocationForm {
             create_store_location_can_store: true,
             create_store_location_color: None,
             create_store_location_entity_widget: EguiSelect2::new(
-                Arc::new(crate::api::entity::load_suggestions),
+                Arc::new(crate::api::suggestions::entities),
                 "",
                 None,
                 None,

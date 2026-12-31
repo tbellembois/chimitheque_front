@@ -393,7 +393,7 @@ impl SearchForm {
         SearchForm {
             search_store_location_widget: EguiSelect2::new(
                 Arc::new(|shared_suggestions, limit, offset, query| {
-                    crate::api::storelocation::load_suggestions(
+                    crate::api::suggestions::store_locations(
                         false,
                         None,
                         shared_suggestions,
@@ -412,7 +412,7 @@ impl SearchForm {
             )
             .with_translations_fn(select2_translations("select2_hint_store_location")),
             search_name_widget: EguiSelect2::new(
-                Arc::new(crate::api::name::load_suggestions),
+                Arc::new(crate::api::suggestions::names),
                 "",
                 None,
                 None,
@@ -423,7 +423,7 @@ impl SearchForm {
             )
             .with_translations_fn(select2_translations("select2_hint_name")),
             search_entity_widget: EguiSelect2::new(
-                Arc::new(crate::api::entity::load_suggestions),
+                Arc::new(crate::api::suggestions::entities),
                 "",
                 None,
                 None,
@@ -435,7 +435,7 @@ impl SearchForm {
             .with_translations_fn(select2_translations("select2_hint_entity")),
             search_producer_ref_widget: EguiSelect2::new(
                 Arc::new(|shared_suggestions, limit, offset, query| {
-                    crate::api::producerref::load_suggestions(
+                    crate::api::suggestions::producer_refs(
                         None,
                         shared_suggestions,
                         limit,
@@ -453,7 +453,7 @@ impl SearchForm {
             )
             .with_translations_fn(select2_translations("select2_hint_producer_ref")),
             search_signal_word_widget: EguiSelect2::new(
-                Arc::new(crate::api::signalword::load_suggestions),
+                Arc::new(crate::api::suggestions::signal_words),
                 "",
                 None,
                 None,
@@ -464,7 +464,7 @@ impl SearchForm {
             )
             .with_translations_fn(select2_translations("select2_hint_signal_word")),
             search_category_widget: EguiSelect2::new(
-                Arc::new(crate::api::category::load_suggestions),
+                Arc::new(crate::api::suggestions::categories),
                 "",
                 None,
                 None,
@@ -475,7 +475,7 @@ impl SearchForm {
             )
             .with_translations_fn(select2_translations("select2_hint_category")),
             search_cas_number_widget: EguiSelect2::new(
-                Arc::new(crate::api::casnumber::load_suggestions),
+                Arc::new(crate::api::suggestions::cas_numbers),
                 "",
                 None,
                 None,
@@ -486,7 +486,7 @@ impl SearchForm {
             )
             .with_translations_fn(select2_translations("select2_hint_cas_number")),
             search_empirical_formula_widget: EguiSelect2::new(
-                Arc::new(crate::api::empiricalformula::load_suggestions),
+                Arc::new(crate::api::suggestions::empirical_formulas),
                 "",
                 None,
                 None,
@@ -497,7 +497,7 @@ impl SearchForm {
             )
             .with_translations_fn(select2_translations("select2_hint_empirical_formula")),
             search_hazard_statement_widget: EguiSelect2::new(
-                Arc::new(crate::api::hazardstatement::load_suggestions),
+                Arc::new(crate::api::suggestions::hazard_statements),
                 "",
                 None,
                 None,
@@ -508,7 +508,7 @@ impl SearchForm {
             )
             .with_translations_fn(select2_translations("select2_hint_hazard_statement")),
             search_precautionary_statement_widget: EguiSelect2::new(
-                Arc::new(crate::api::precautionarystatement::load_suggestions),
+                Arc::new(crate::api::suggestions::precautionary_statements),
                 "",
                 None,
                 None,
@@ -520,7 +520,7 @@ impl SearchForm {
             .with_translations_fn(select2_translations("select2_hint_precautionary_statement")),
             search_symbol_widget: symbol_select(egui_select2::select2::Configuration::default()),
             search_tag_widget: EguiSelect2::new(
-                Arc::new(crate::api::tag::load_suggestions),
+                Arc::new(crate::api::suggestions::tags),
                 "",
                 None,
                 None,

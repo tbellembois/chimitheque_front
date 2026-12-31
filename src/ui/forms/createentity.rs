@@ -98,13 +98,7 @@ impl CreateEntityForm {
             // Any existing person, several of them.
             create_entity_managers_widget: EguiSelect2::new(
                 Arc::new(|shared_suggestions, limit, offset, query| {
-                    crate::api::people::load_suggestions(
-                        None,
-                        shared_suggestions,
-                        limit,
-                        offset,
-                        query,
-                    );
+                    crate::api::suggestions::people(None, shared_suggestions, limit, offset, query);
                 }),
                 "",
                 None,

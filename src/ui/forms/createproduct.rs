@@ -164,7 +164,7 @@ impl CreateProductForm {
                 as ValidateNewItemFn
         });
         widget.load_suggestions = Arc::new(move |shared_suggestions, limit, offset, query| {
-            crate::api::producerref::load_suggestions(
+            crate::api::suggestions::producer_refs(
                 producer_id,
                 shared_suggestions,
                 limit,
@@ -190,7 +190,7 @@ impl CreateProductForm {
                 as ValidateNewItemFn
         });
         widget.load_suggestions = Arc::new(move |shared_suggestions, limit, offset, query| {
-            crate::api::supplierref::load_suggestions(
+            crate::api::suggestions::supplier_refs(
                 supplier_id,
                 shared_suggestions,
                 limit,
@@ -570,7 +570,7 @@ impl CreateProductForm {
         // We can not set selected_layout as when new is called statics (in config.rs) have not been initialized yet.
         CreateProductForm {
             create_product_tag_widget: EguiSelect2::new(
-                Arc::new(crate::api::tag::load_suggestions),
+                Arc::new(crate::api::suggestions::tags),
                 "",
                 None,
                 None,
@@ -585,7 +585,7 @@ impl CreateProductForm {
             )
             .with_translations_fn(select2_translations("select2_hint_tag")),
             create_product_category_widget: EguiSelect2::new(
-                Arc::new(crate::api::category::load_suggestions),
+                Arc::new(crate::api::suggestions::categories),
                 "",
                 None,
                 None,
@@ -600,7 +600,7 @@ impl CreateProductForm {
             )
             .with_translations_fn(select2_translations("select2_hint_category")),
             create_product_name_widget: EguiSelect2::new(
-                Arc::new(crate::api::name::load_suggestions),
+                Arc::new(crate::api::suggestions::names),
                 "",
                 None,
                 None,
@@ -615,7 +615,7 @@ impl CreateProductForm {
             )
             .with_translations_fn(select2_translations("select2_hint_name")),
             create_product_synonym_widget: EguiSelect2::new(
-                Arc::new(crate::api::name::load_suggestions),
+                Arc::new(crate::api::suggestions::names),
                 "",
                 None,
                 None,
@@ -630,7 +630,7 @@ impl CreateProductForm {
             )
             .with_translations_fn(select2_translations("select2_hint_synonym")),
             create_product_empirical_formula_widget: EguiSelect2::new(
-                Arc::new(crate::api::empiricalformula::load_suggestions),
+                Arc::new(crate::api::suggestions::empirical_formulas),
                 "",
                 None,
                 None,
@@ -645,7 +645,7 @@ impl CreateProductForm {
             )
             .with_translations_fn(select2_translations("select2_hint_empirical_formula")),
             create_product_linear_formula_widget: EguiSelect2::new(
-                Arc::new(crate::api::linearformula::load_suggestions),
+                Arc::new(crate::api::suggestions::linear_formulas),
                 "",
                 None,
                 None,
@@ -660,7 +660,7 @@ impl CreateProductForm {
             )
             .with_translations_fn(select2_translations("select2_hint_linear_formula")),
             create_product_cas_number_widget: EguiSelect2::new(
-                Arc::new(crate::api::casnumber::load_suggestions),
+                Arc::new(crate::api::suggestions::cas_numbers),
                 "",
                 None,
                 None,
@@ -675,7 +675,7 @@ impl CreateProductForm {
             )
             .with_translations_fn(select2_translations("select2_hint_cas_number")),
             create_product_ce_number_widget: EguiSelect2::new(
-                Arc::new(crate::api::cenumber::load_suggestions),
+                Arc::new(crate::api::suggestions::ce_numbers),
                 "",
                 None,
                 None,
@@ -690,7 +690,7 @@ impl CreateProductForm {
             )
             .with_translations_fn(select2_translations("select2_hint_ce_number")),
             create_product_unit_molecular_weight_widget: EguiSelect2::new(
-                Arc::new(crate::api::unitmolecularweight::load_suggestions),
+                Arc::new(crate::api::suggestions::molecular_weight_units),
                 "",
                 None,
                 None,
@@ -705,7 +705,7 @@ impl CreateProductForm {
             )
             .with_translations_fn(select2_translations("select2_hint_unit_molecular_weight")),
             create_product_unit_temperature_widget: EguiSelect2::new(
-                Arc::new(crate::api::unittemperature::load_suggestions),
+                Arc::new(crate::api::suggestions::temperature_units),
                 "",
                 None,
                 None,
@@ -720,7 +720,7 @@ impl CreateProductForm {
             )
             .with_translations_fn(select2_translations("select2_hint_unit_temperature")),
             create_product_physical_state_widget: EguiSelect2::new(
-                Arc::new(crate::api::physicalstate::load_suggestions),
+                Arc::new(crate::api::suggestions::physical_states),
                 "",
                 None,
                 None,
@@ -735,7 +735,7 @@ impl CreateProductForm {
             )
             .with_translations_fn(select2_translations("select2_hint_physical_state")),
             create_product_class_of_compound_widget: EguiSelect2::new(
-                Arc::new(crate::api::classofcompound::load_suggestions),
+                Arc::new(crate::api::suggestions::classes_of_compounds),
                 "",
                 None,
                 None,
@@ -750,7 +750,7 @@ impl CreateProductForm {
             )
             .with_translations_fn(select2_translations("select2_hint_class_of_compound")),
             create_product_signal_word_widget: EguiSelect2::new(
-                Arc::new(crate::api::signalword::load_suggestions),
+                Arc::new(crate::api::suggestions::signal_words),
                 "",
                 None,
                 None,
@@ -770,7 +770,7 @@ impl CreateProductForm {
                 ..Default::default()
             }),
             create_product_hazard_statement_widget: EguiSelect2::new(
-                Arc::new(crate::api::hazardstatement::load_suggestions),
+                Arc::new(crate::api::suggestions::hazard_statements),
                 "",
                 None,
                 None,
@@ -785,7 +785,7 @@ impl CreateProductForm {
             )
             .with_translations_fn(select2_translations("select2_hint_hazard_statement")),
             create_product_precautionary_statement_widget: EguiSelect2::new(
-                Arc::new(crate::api::precautionarystatement::load_suggestions),
+                Arc::new(crate::api::suggestions::precautionary_statements),
                 "",
                 None,
                 None,
@@ -800,7 +800,7 @@ impl CreateProductForm {
             )
             .with_translations_fn(select2_translations("select2_hint_precautionary_statement")),
             create_product_unit_concentration_widget: EguiSelect2::new(
-                Arc::new(crate::api::unitconcentration::load_suggestions),
+                Arc::new(crate::api::suggestions::concentration_units),
                 "",
                 None,
                 None,
@@ -815,7 +815,7 @@ impl CreateProductForm {
             )
             .with_translations_fn(select2_translations("select2_hint_unit_concentration")),
             create_product_producer_widget: EguiSelect2::new(
-                Arc::new(crate::api::producer::load_suggestions),
+                Arc::new(crate::api::suggestions::producers),
                 "",
                 None,
                 None,
@@ -847,7 +847,7 @@ impl CreateProductForm {
             )
             .with_translations_fn(select2_translations("select2_hint_producer_ref")),
             create_product_supplier_widget: EguiSelect2::new(
-                Arc::new(crate::api::supplier::load_suggestions),
+                Arc::new(crate::api::suggestions::suppliers),
                 "",
                 None,
                 None,

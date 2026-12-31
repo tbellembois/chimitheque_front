@@ -1,6 +1,6 @@
 use crate::{
+    api::request,
     elog,
-    keycloak::get_token,
     types::{PermissionStatus, SharedPermissionList},
 };
 
@@ -20,30 +20,14 @@ pub fn get_permissions(maybe_permissions: &SharedPermissionList) {
             if permission.status == PermissionStatus::ToRetrieve {
                 permission.status = PermissionStatus::InProgress;
 
-                let mut url = format!(
-                    "{}{}f",
-                    crate::config::BACKEND_BASE_URL.as_str(),
-                    crate::config::BACKEND_PATH.as_str()
-                );
-                url.push_str(format!("/{}", permission.item).as_str());
-
-                if let Some(entity) = permission.entity {
-                    url.push_str(format!("/{entity}").as_str());
-                }
+                let path = match permission.entity {
+                    Some(entity) => format!("f/{}/{entity}", permission.item),
+                    None => format!("f/{}", permission.item),
+                };
 
                 ehttp_requests.push((
                     permission.unique_id,
-                    ehttp::Request::new(
-                        permission.http_method.clone(),
-                        url,
-                        ehttp::Headers::new(&[
-                            (
-                                "Authorization",
-                                format!("Bearer {}", get_token().unwrap_or_default()).as_str(),
-                            ),
-                            ("Content-Type", "application/json; charset=UTF-8;"),
-                        ]),
-                    ),
+                    request(permission.http_method.clone(), &path),
                 ));
             }
         }

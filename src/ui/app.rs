@@ -1,18 +1,10 @@
 use super::state::ApplicationState;
 use crate::api::bookmark::toggle_bookmark;
 use crate::api::borrowing::toggle_borrowing;
-use crate::api::connecteduser::get_connected_user;
-use crate::api::entity::get_entities;
-use crate::api::people::get_people;
 use crate::api::permission::get_permissions;
-use crate::api::product::{get_products, save_product};
-use crate::api::pubchemproduct::{get_pubchem_product, import_pubchem_product};
-use crate::api::pubchemsearch::get_pubchem_autocomplete;
-use crate::api::stock::get_stock;
-use crate::api::storage::{delete_storage, get_storages, save_storage, toggle_storage_archive};
-use crate::api::storelocation::get_store_locations;
-use crate::api::versioninfo::get_version_info;
-use crate::api::{delete_item, export_csv, save_item};
+use crate::api::pubchemproduct::import_pubchem_product;
+use crate::api::storage::{delete_storage, save_storage, toggle_storage_archive};
+use crate::api::{self, delete_item, export_csv, save_item};
 use crate::config::{INPUT_FILLED_STROKE, SELECT2_BORDER_WHEN_SELECTED_STROKE, SELECTED_STROKE};
 use crate::download::download_csv;
 use crate::types::{
@@ -609,14 +601,20 @@ impl eframe::App for App {
             self.pubchem_state.replaced_product_widget.selected_layout = select2_selected_layout();
 
             // Get connected user.
-            get_connected_user(Arc::clone(&self.connected_user), self.loading.clone());
+            api::get(
+                "connecteduser",
+                "getting connected user",
+                Arc::clone(&self.connected_user),
+                self.loading.clone(),
+            );
 
             // Get products.
             let mut request_filter = self.get_request_filter();
             request_filter.order_by = Some(self.product_state.products_order_by.to_string());
             request_filter.order = SortOrder::from(&self.product_state.products_order);
 
-            get_products(
+            api::get_list(
+                "products",
                 &request_filter,
                 Arc::clone(&self.product_state.products),
                 false,
@@ -624,7 +622,12 @@ impl eframe::App for App {
             );
 
             // Get version info.
-            get_version_info(Arc::clone(&self.version_info), self.loading.clone());
+            api::get(
+                "versioninfo",
+                "getting version info",
+                Arc::clone(&self.version_info),
+                self.loading.clone(),
+            );
         });
 
         if !self.loading.is_loading() {
@@ -755,7 +758,8 @@ impl eframe::App for App {
                         Some(self.product_state.products_order_by.to_string());
                     request_filter.order = SortOrder::from(&self.product_state.products_order);
 
-                    get_products(
+                    api::get_list(
+                        "products",
                         &request_filter,
                         Arc::clone(&self.product_state.products),
                         append,
@@ -765,7 +769,8 @@ impl eframe::App for App {
                 Action::GetStorages(append) => {
                     let request_filter = self.build_storages_filter();
 
-                    get_storages(
+                    api::get_list(
+                        "storages",
                         &request_filter,
                         Arc::clone(&self.storage_state.storages),
                         append,
@@ -773,7 +778,8 @@ impl eframe::App for App {
                     );
                 }
                 Action::GetStorelocations => {
-                    get_store_locations(
+                    api::get_list(
+                        "store_locations",
                         &RequestFilter {
                             search: Some(self.store_location_state.search_store_location.clone()),
                             entity: self
@@ -797,7 +803,8 @@ impl eframe::App for App {
                     );
                 }
                 Action::GetEntities => {
-                    get_entities(
+                    api::get_list(
+                        "entities",
                         &RequestFilter {
                             search: Some(self.entity_state.search_entity.clone()),
                             person: self
@@ -815,15 +822,29 @@ impl eframe::App for App {
                 }
                 Action::None => {}
                 Action::GetPubchemAutocomplete => {
-                    get_pubchem_autocomplete(
-                        &self.pubchem_state.pubchem_search,
+                    api::get(
+                        &format!(
+                            "products/pubchemautocomplete/{}",
+                            self.pubchem_state.pubchem_search
+                        ),
+                        format!(
+                            "getting pubchem autocomplete for {}",
+                            self.pubchem_state.pubchem_search
+                        ),
                         Arc::clone(&self.pubchem_state.pubchem_autocomplete),
                         self.loading.clone(),
                     );
                 }
                 Action::GetPubchemProduct => {
-                    get_pubchem_product(
-                        &self.pubchem_state.pubchem_search_name_clicked,
+                    api::get(
+                        &format!(
+                            "products/pubchemgetproductbyname/{}",
+                            self.pubchem_state.pubchem_search_name_clicked
+                        ),
+                        format!(
+                            "getting pubchem product with {}",
+                            self.pubchem_state.pubchem_search_name_clicked
+                        ),
                         Arc::clone(&self.pubchem_state.pubchem_product),
                         self.loading.clone(),
                     );
@@ -848,8 +869,11 @@ impl eframe::App for App {
                     self.search_form.reset_filters();
                 }
                 Action::CreateProduct(product) | Action::UpdateProduct(product) => {
-                    save_product(
+                    save_item(
                         &product,
+                        "products",
+                        product.product_id,
+                        &product.name.name_label,
                         Arc::clone(&self.product_state.saved_product_id),
                         self.loading.clone(),
                     );
@@ -919,8 +943,9 @@ impl eframe::App for App {
                     );
                 }
                 Action::GetStock(product_id) => {
-                    get_stock(
-                        product_id,
+                    api::get(
+                        &format!("stocks/{product_id}"),
+                        format!("getting stock of product {product_id}"),
                         Arc::clone(&self.product_state.stock),
                         self.loading.clone(),
                     );
@@ -930,7 +955,7 @@ impl eframe::App for App {
                         &store_location,
                         "store_locations",
                         store_location.store_location_id,
-                        store_location.store_location_name.clone(),
+                        &store_location.store_location_name,
                         Arc::clone(&self.store_location_state.changed_store_location_id),
                         self.loading.clone(),
                     );
@@ -948,7 +973,7 @@ impl eframe::App for App {
                         &entity,
                         "entities",
                         entity.entity_id,
-                        entity.entity_name.clone(),
+                        &entity.entity_name,
                         Arc::clone(&self.entity_state.changed_entity_id),
                         self.loading.clone(),
                     );
@@ -990,7 +1015,7 @@ impl eframe::App for App {
                         &person,
                         "people",
                         person.person_id,
-                        person.person_email.clone(),
+                        &person.person_email,
                         Arc::clone(&self.people_state.changed_person_id),
                         self.loading.clone(),
                     );
@@ -1020,7 +1045,8 @@ impl eframe::App for App {
                     request_filter.offset = None;
                     request_filter.limit = usize::try_from(crate::labels::MAX_PRINTED_LABELS).ok();
 
-                    get_storages(
+                    api::get_list(
+                        "storages",
                         &request_filter,
                         Arc::clone(&self.storage_state.label_storages),
                         false,
@@ -1028,7 +1054,8 @@ impl eframe::App for App {
                     );
                 }
                 Action::GetPeople => {
-                    get_people(
+                    api::get_list(
+                        "people",
                         &RequestFilter {
                             search: Some(self.people_state.search_person.clone()),
                             entity: self

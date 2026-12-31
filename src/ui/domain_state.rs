@@ -134,7 +134,7 @@ impl Default for PubchemState {
             pubchem_results_expanded: false,
             // One of the products the connected user can read.
             replaced_product_widget: EguiSelect2::new(
-                Arc::new(crate::api::product::load_suggestions),
+                Arc::new(crate::api::suggestions::products),
                 "",
                 None,
                 None,

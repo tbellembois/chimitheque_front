@@ -1,27 +1,166 @@
-use crate::types::LoadingCounter;
+//! The requests to the backend.
+//!
+//! Every request is sent as the connected user. Most are counted by a
+//! [`LoadingCounter`] until their answer arrives, for the loading spinner, and
+//! logged; their answer is given to a callback, and their errors are logged.
+
 use crate::{
+    config::{BACKEND_BASE_URL, BACKEND_PATH},
     elog,
     error::apperror::AppError,
     keycloak::get_token,
-    types::{SharedChangedItemId, SharedString},
+    types::{LoadingCounter, SharedChangedItemId, SharedList, SharedString},
 };
 use chimitheque_types::requestfilter::RequestFilter;
+use egui_select2::select2::{SelectItem, SelectItems, SharedSelect2Items};
+use serde::de::DeserializeOwned;
+use std::sync::{Arc, Mutex};
 
-/// The URL of the backend `path`, e.g. `entities/1`.
-fn backend_url(path: &str) -> String {
-    format!(
+pub(crate) mod bookmark;
+pub(crate) mod borrowing;
+pub(crate) mod permission;
+pub(crate) mod product;
+pub(crate) mod pubchemproduct;
+pub(crate) mod storage;
+pub(crate) mod suggestions;
+pub(crate) mod symbol;
+
+/// A request `method` to the backend endpoint `path`, e.g. `entities/1`, as
+/// the connected user.
+pub(crate) fn request(method: ehttp::Method, path: &str) -> ehttp::Request {
+    let url = format!(
         "{}{}{path}",
-        crate::config::BACKEND_BASE_URL.as_str(),
-        crate::config::BACKEND_PATH.as_str(),
-    )
+        BACKEND_BASE_URL.as_str(),
+        BACKEND_PATH.as_str()
+    );
+    let authorization = format!("Bearer {}", get_token().unwrap_or_default());
+    let mut request = ehttp::Request::get(url)
+        .with_headers(ehttp::Headers::new(&[("Authorization", &authorization)]));
+    request.method = method;
+    request
 }
 
-/// The authorization header of the connected user.
-fn authorization_header() -> (&'static str, String) {
-    (
-        "Authorization",
-        format!("Bearer {}", get_token().unwrap_or_default()),
-    )
+/// A request `method` to the backend endpoint `path`, with `item` as its JSON
+/// body.
+pub(crate) fn json_request(
+    method: ehttp::Method,
+    path: &str,
+    item: &impl serde::Serialize,
+) -> Result<ehttp::Request, AppError> {
+    let mut request = request(method, path);
+    request.body = serde_json::to_vec(item).map_err(|e| AppError::InternalError(e.to_string()))?;
+    request
+        .headers
+        .insert("Content-Type", "application/json; charset=UTF-8;");
+    Ok(request)
+}
+
+/// Sends `request`, named `what` in the logs and counted by `loading`, reads
+/// its answer with `read` (e.g. [`parse_json_response`]), and gives it to
+/// `on_answer`.
+pub(crate) fn fetch<T: 'static>(
+    request: ehttp::Request,
+    what: String,
+    loading: LoadingCounter,
+    read: fn(&ehttp::Response) -> Result<T, AppError>,
+    on_answer: impl FnOnce(T) + Send + 'static,
+) {
+    loading.start();
+    elog!(info, what.clone());
+
+    ehttp::fetch(request, move |result| {
+        match result
+            .map_err(AppError::InternalError)
+            .and_then(|response| read(&response))
+        {
+            Ok(answer) => on_answer(answer),
+            Err(e) => elog!(error, format!("{e}")),
+        }
+
+        loading.done();
+        elog!(info, format!("{what} \u{E06C} done"));
+    });
+}
+
+/// Sets the value shared by `shared` to `value`.
+pub(crate) fn set<T>(shared: &Mutex<Option<T>>, value: T) {
+    match shared.lock() {
+        Ok(mut shared) => *shared = Some(value),
+        Err(e) => elog!(error, format!("{e}")),
+    }
+}
+
+/// Gets the JSON value of the backend endpoint `path`, named `what` in the
+/// logs, into `shared`.
+pub(crate) fn get<T: DeserializeOwned + Send + 'static>(
+    path: &str,
+    what: impl Into<String>,
+    shared: Arc<Mutex<Option<T>>>,
+    loading: LoadingCounter,
+) {
+    fetch(
+        request(ehttp::Method::GET, path),
+        what.into(),
+        loading,
+        parse_json_response,
+        move |value| set(&shared, value),
+    );
+}
+
+/// Gets the items of the backend endpoint `path`, e.g. `entities`, matching
+/// `request_filter`, with their count, into `shared`: after the items it
+/// holds when `append`, for the next page of a list, else instead of them.
+pub(crate) fn get_list<T: DeserializeOwned + Send + 'static>(
+    path: &str,
+    request_filter: &RequestFilter,
+    shared: SharedList<T>,
+    append: bool,
+    loading: LoadingCounter,
+) {
+    let offset = request_filter.offset.unwrap_or_default();
+    fetch(
+        request(ehttp::Method::GET, &format!("{path}{request_filter}")),
+        format!("getting {path} (offset: {offset})"),
+        loading,
+        parse_json_response,
+        move |(mut items, count): (Vec<T>, u64)| match shared.lock() {
+            Ok(mut list) => match list.as_mut() {
+                Some((listed, _)) if append => listed.append(&mut items),
+                _ => *list = Some((items, count)),
+            },
+            Err(e) => elog!(error, format!("{e}")),
+        },
+    );
+}
+
+/// Loads into `shared_suggestions` the items of the backend endpoint `path`,
+/// e.g. `products/tags`, matching `request_filter`, made select items by
+/// `to_item`. These requests are neither counted nor logged: the select shows
+/// its own loading state.
+pub(crate) fn load_suggestions<T: DeserializeOwned>(
+    path: &str,
+    request_filter: &RequestFilter,
+    shared_suggestions: &SharedSelect2Items,
+    to_item: impl Fn(T) -> SelectItem + Send + 'static,
+) {
+    let request = request(ehttp::Method::GET, &format!("{path}{request_filter}"));
+    let shared_suggestions = Arc::clone(shared_suggestions);
+
+    ehttp::fetch(request, move |result| {
+        match result
+            .map_err(AppError::InternalError)
+            .and_then(|response| parse_json_response::<(Vec<T>, u64)>(&response))
+        {
+            Ok((items, total)) => set(
+                &shared_suggestions,
+                SelectItems {
+                    items: items.into_iter().map(to_item).collect(),
+                    total: usize::try_from(total).unwrap_or(usize::MAX),
+                },
+            ),
+            Err(e) => elog!(error, format!("{e}")),
+        }
+    });
 }
 
 /// Sends `item`, named `name` in the logs, to the backend endpoint `path`
@@ -31,88 +170,54 @@ pub(crate) fn save_item(
     item: &impl serde::Serialize,
     path: &str,
     id: Option<u64>,
-    name: String,
+    name: &str,
     shared_changed_id: SharedChangedItemId,
     loading: LoadingCounter,
 ) {
     match id {
         Some(id) => send_item(
             item,
-            ehttp::Request::put,
+            ehttp::Method::PUT,
             &format!("{path}/{id}"),
-            "updating",
-            name,
+            format!("updating {path} {name}"),
             shared_changed_id,
             loading,
         ),
         None => send_item(
             item,
-            ehttp::Request::post,
+            ehttp::Method::POST,
             path,
-            "creating",
-            name,
+            format!("creating {path} {name}"),
             shared_changed_id,
             loading,
         ),
     }
 }
 
-/// Sends `item`, named `name` in the logs, as JSON to the backend endpoint
-/// `path` with the request built by `method` (e.g. `ehttp::Request::post`),
-/// logging the `verb` that names what is done, and sets `shared_changed_id`
-/// to the id the backend answers.
+/// Sends `item` as JSON to the backend endpoint `path` with the request
+/// `method`, named `what` in the logs, and sets `shared_changed_id` to the id
+/// the backend answers.
 pub(crate) fn send_item(
     item: &impl serde::Serialize,
-    method: fn(String, Vec<u8>) -> ehttp::Request,
+    method: ehttp::Method,
     path: &str,
-    verb: &'static str,
-    name: String,
+    what: String,
     shared_changed_id: SharedChangedItemId,
     loading: LoadingCounter,
 ) {
-    let body = match serde_json::to_vec(item) {
-        Ok(body) => body,
-        Err(e) => {
-            elog!(error, format!("{e}"));
-            return;
-        }
-    };
-
-    let (authorization, token) = authorization_header();
-    let headers = ehttp::Headers::new(&[
-        (authorization, token.as_str()),
-        ("Content-Type", "application/json; charset=UTF-8;"),
-    ]);
-    let request = method(backend_url(path), body).with_headers(headers);
-
-    loading.start();
-
-    elog!(info, format!("{verb} {path} {name}"));
-
-    let path = path.to_string();
-    ehttp::fetch(request, move |mayerr_response| {
-        match mayerr_response
-            .map_err(AppError::InternalError)
-            .and_then(|response| parse_json_response::<u64>(&response))
-        {
-            Ok(saved_id) => match shared_changed_id.lock() {
-                Ok(mut changed_id) => *changed_id = Some(saved_id),
-                Err(e) => elog!(error, format!("{e}")),
-            },
-            Err(e) => elog!(error, format!("{e}")),
-        }
-
-        loading.done();
-
-        elog!(info, format!("{verb} {path} {name} \u{E06C} done"));
-    });
+    match json_request(method, path, item) {
+        Ok(request) => fetch(request, what, loading, parse_json_response, move |id| {
+            set(&shared_changed_id, id);
+        }),
+        Err(e) => elog!(error, format!("{e}")),
+    }
 }
 
 /// Asks the backend endpoint `path` (e.g. `exportproducts`) for the CSV
 /// export of all the items matching `request_filter`, whatever its offset and
 /// limit, and sets `shared_csv` to it.
 pub(crate) fn export_csv(
-    path: &'static str,
+    path: &str,
     request_filter: &RequestFilter,
     shared_csv: SharedString,
     loading: LoadingCounter,
@@ -120,39 +225,14 @@ pub(crate) fn export_csv(
     let mut request_filter = request_filter.clone();
     request_filter.offset = None;
     request_filter.limit = None;
-    let (authorization, token) = authorization_header();
-    let request = ehttp::Request::get(backend_url(&format!("{path}{request_filter}")))
-        .with_headers(ehttp::Headers::new(&[(authorization, token.as_str())]));
 
-    loading.start();
-
-    elog!(info, format!("exporting {path}"));
-
-    ehttp::fetch(request, move |mayerr_response| {
-        match mayerr_response {
-            Ok(response) => match match response.status {
-                200 => response
-                    .text()
-                    .map(std::string::ToString::to_string)
-                    .ok_or(AppError::UnexpectedEmptyResponse),
-                _ => Err(AppError::NotOkHTTPResponse(response.text().map_or_else(
-                    || response.status.to_string(),
-                    std::string::ToString::to_string,
-                ))),
-            } {
-                Ok(csv) => match shared_csv.lock() {
-                    Ok(mut maybe_csv) => *maybe_csv = Some(csv),
-                    Err(e) => elog!(error, format!("{e}")),
-                },
-                Err(e) => elog!(error, format!("{e}")),
-            },
-            Err(e) => elog!(error, e.clone()),
-        }
-
-        loading.done();
-
-        elog!(info, format!("exporting {path} \u{E06C} done"));
-    });
+    fetch(
+        request(ehttp::Method::GET, &format!("{path}{request_filter}")),
+        format!("exporting {path}"),
+        loading,
+        read_text_response,
+        move |csv| set(&shared_csv, csv),
+    );
 }
 
 /// Deletes the item `id` of the backend endpoint `path` (e.g. `entities`),
@@ -163,32 +243,27 @@ pub(crate) fn delete_item(
     shared_changed_id: SharedChangedItemId,
     loading: LoadingCounter,
 ) {
-    let (authorization, token) = authorization_header();
-    let mut request = ehttp::Request::get(backend_url(&format!("{path}/{id}")))
-        .with_headers(ehttp::Headers::new(&[(authorization, token.as_str())]));
-    request.method = ehttp::Method::DELETE;
+    fetch(
+        request(ehttp::Method::DELETE, &format!("{path}/{id}")),
+        format!("deleting {path} {id}"),
+        loading,
+        check_empty_response,
+        move |()| set(&shared_changed_id, id),
+    );
+}
 
-    loading.start();
-
-    elog!(info, format!("deleting {path} {id}"));
-
-    let path = path.to_string();
-    ehttp::fetch(request, move |mayerr_response| {
-        match mayerr_response
-            .map_err(AppError::InternalError)
-            .and_then(|response| check_empty_response(&response))
-        {
-            Ok(()) => match shared_changed_id.lock() {
-                Ok(mut changed_id) => *changed_id = Some(id),
-                Err(e) => elog!(error, format!("{e}")),
-            },
-            Err(e) => elog!(error, format!("{e}")),
-        }
-
-        loading.done();
-
-        elog!(info, format!("deleting {path} {id} \u{E06C} done"));
-    });
+/// Reads the text of a 200 response, or maps the HTTP error to `AppError`.
+fn read_text_response(response: &ehttp::Response) -> Result<String, AppError> {
+    match response.status {
+        200 => response
+            .text()
+            .map(ToString::to_string)
+            .ok_or(AppError::UnexpectedEmptyResponse),
+        _ => Err(AppError::NotOkHTTPResponse(response.text().map_or_else(
+            || response.status.to_string(),
+            ToString::to_string,
+        ))),
+    }
 }
 
 /// Generic response parser: deserializes a 200 JSON body into `T`,
@@ -226,38 +301,3 @@ pub(crate) fn check_empty_response(response: &ehttp::Response) -> Result<(), App
         ))),
     }
 }
-
-pub(crate) mod bookmark;
-pub(crate) mod borrowing;
-pub(crate) mod casnumber;
-pub(crate) mod category;
-pub(crate) mod cenumber;
-pub(crate) mod classofcompound;
-pub(crate) mod connecteduser;
-pub(crate) mod empiricalformula;
-pub(crate) mod entity;
-pub(crate) mod hazardstatement;
-pub(crate) mod linearformula;
-pub(crate) mod name;
-pub(crate) mod people;
-pub(crate) mod permission;
-pub(crate) mod physicalstate;
-pub(crate) mod precautionarystatement;
-pub(crate) mod producer;
-pub(crate) mod producerref;
-pub(crate) mod product;
-pub(crate) mod pubchemproduct;
-pub(crate) mod pubchemsearch;
-pub(crate) mod signalword;
-pub(crate) mod stock;
-pub(crate) mod storage;
-pub(crate) mod storelocation;
-pub(crate) mod supplier;
-pub(crate) mod supplierref;
-pub(crate) mod symbol;
-pub(crate) mod tag;
-pub(crate) mod unitconcentration;
-pub(crate) mod unitmolecularweight;
-pub(crate) mod unitquantity;
-pub(crate) mod unittemperature;
-pub(crate) mod versioninfo;

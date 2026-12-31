@@ -1,88 +1,7 @@
-use crate::types::LoadingCounter;
-use crate::{
-    elog,
-    error::apperror::AppError,
-    keycloak::get_token,
-    types::{SharedStorageAndCountList, SharedStorageIds},
-};
-use chimitheque_types::{requestfilter::RequestFilter, storage::Storage};
-
-fn build_request(request_filter: &RequestFilter) -> ehttp::Request {
-    ehttp::Request::get(format!(
-        "{}{}storages{request_filter}",
-        crate::config::BACKEND_BASE_URL.as_str(),
-        crate::config::BACKEND_PATH.as_str(),
-    ))
-    .with_headers(ehttp::Headers::new(&[
-        (
-            "Authorization",
-            format!("Bearer {}", get_token().unwrap_or_default()).as_str(),
-        ),
-        ("Content-Type", "application/json; charset=UTF-8;"),
-    ]))
-}
-
-pub fn get_storages(
-    request_filter: &RequestFilter,
-    shared_maybe_storages_and_count: SharedStorageAndCountList,
-    append: bool,
-    loading: LoadingCounter,
-) {
-    let offset = request_filter.offset.unwrap_or_default();
-    let request = build_request(request_filter);
-
-    loading.start();
-
-    elog!(info, format!("getting storages (offset: {offset})"));
-
-    ehttp::fetch(request, move |mayerr_response| {
-        match mayerr_response {
-            Ok(response) => {
-                // Acquire lock on current storages.
-                let mut maybe_current_storages_and_count =
-                    match shared_maybe_storages_and_count.lock() {
-                        Ok(locked) => locked,
-                        Err(e) => {
-                            elog!(error, format!("{e}"));
-                            return;
-                        }
-                    };
-
-                match crate::api::parse_json_response::<(Vec<Storage>, u64)>(&response) {
-                    Ok(mut response_storages_and_count) => {
-                        if append {
-                            if let Some(current_storages_and_count) =
-                                maybe_current_storages_and_count.as_mut()
-                            {
-                                current_storages_and_count
-                                    .0
-                                    .append(&mut response_storages_and_count.0);
-                            } else {
-                                *maybe_current_storages_and_count =
-                                    Some(response_storages_and_count);
-                            }
-                        } else {
-                            *maybe_current_storages_and_count = Some(response_storages_and_count);
-                        }
-                    }
-                    Err(e) => {
-                        elog!(error, format!("{e}"));
-                    }
-                }
-            }
-            Err(e) => {
-                elog!(error, e.clone());
-            }
-        }
-
-        loading.done();
-
-        elog!(
-            info,
-            format!("getting storages (offset: {offset}) \u{E06C} done")
-        );
-    });
-}
+use crate::api::{check_empty_response, fetch, json_request, parse_json_response, request, set};
+use crate::elog;
+use crate::types::{LoadingCounter, SharedStorageAndCountList, SharedStorageIds};
+use chimitheque_types::storage::Storage;
 
 /// Sends `storage` to the backend to update it when it has an id, or to
 /// create `nb_items` copies of it, sharing the same barcode with
@@ -95,82 +14,30 @@ pub fn save_storage(
     shared_saved_storage_ids: SharedStorageIds,
     loading: LoadingCounter,
 ) {
-    let product_name = storage.product.name.name_label.clone();
-    let (verb, url) = match storage.storage_id {
+    let product_name = &storage.product.name.name_label;
+    let (method, path, verb) = match storage.storage_id {
         Some(storage_id) => (
+            ehttp::Method::PUT,
+            format!("storages/{storage_id}"),
             "updating",
-            format!(
-                "{}{}storages/{storage_id}",
-                crate::config::BACKEND_BASE_URL.as_str(),
-                crate::config::BACKEND_PATH.as_str(),
-            ),
         ),
         None => (
+            ehttp::Method::POST,
+            format!("storages?nb_items={nb_items}&identical_barecode={identical_barecode}"),
             "creating",
-            format!(
-                "{}{}storages?nb_items={nb_items}&identical_barecode={identical_barecode}",
-                crate::config::BACKEND_BASE_URL.as_str(),
-                crate::config::BACKEND_PATH.as_str(),
-            ),
         ),
     };
 
-    let body = match serde_json::to_vec(storage) {
-        Ok(body) => body,
-        Err(e) => {
-            elog!(error, format!("{e}"));
-            return;
-        }
-    };
-
-    let headers = ehttp::Headers::new(&[
-        (
-            "Authorization",
-            format!("Bearer {}", get_token().unwrap_or_default()).as_str(),
+    match json_request(method, &path, storage) {
+        Ok(request) => fetch(
+            request,
+            format!("{verb} storage(s) of {product_name}"),
+            loading,
+            parse_json_response,
+            move |storage_ids: Vec<u64>| set(&shared_saved_storage_ids, storage_ids),
         ),
-        ("Content-Type", "application/json; charset=UTF-8;"),
-    ]);
-    let request = if storage.storage_id.is_some() {
-        ehttp::Request::put(url, body)
-    } else {
-        ehttp::Request::post(url, body)
+        Err(e) => elog!(error, format!("{e}")),
     }
-    .with_headers(headers);
-
-    loading.start();
-
-    elog!(info, format!("{verb} storage(s) of {product_name}"));
-
-    ehttp::fetch(request, move |mayerr_response| {
-        match mayerr_response {
-            Ok(response) => match crate::api::parse_json_response::<Vec<u64>>(&response) {
-                Ok(storage_ids) => {
-                    elog!(
-                        info,
-                        format!("storage(s) of {product_name} saved (ids: {storage_ids:?})")
-                    );
-
-                    match shared_saved_storage_ids.lock() {
-                        Ok(mut saved_storage_ids) => *saved_storage_ids = Some(storage_ids),
-                        Err(e) => elog!(error, format!("{e}")),
-                    }
-                }
-                Err(e) => {
-                    elog!(error, format!("{e}"));
-                }
-            },
-            Err(e) => {
-                elog!(error, e.clone());
-            }
-        }
-
-        loading.done();
-
-        elog!(
-            info,
-            format!("{verb} storage(s) of {product_name} \u{E06C} done")
-        );
-    });
 }
 
 /// Archives the storage `storage_id`, or restores it when it is `archived`,
@@ -191,11 +58,7 @@ pub fn toggle_storage_archive(
 
     send_and_update_storages(
         method,
-        format!(
-            "{}{}storages/{storage_id}/{path}",
-            crate::config::BACKEND_BASE_URL.as_str(),
-            crate::config::BACKEND_PATH.as_str(),
-        ),
+        &format!("storages/{storage_id}/{path}"),
         format!("{verb} storage {storage_id}"),
         shared_storages,
         loading,
@@ -224,11 +87,7 @@ pub fn delete_storage(
 ) {
     send_and_update_storages(
         ehttp::Method::DELETE,
-        format!(
-            "{}{}storages/{storage_id}",
-            crate::config::BACKEND_BASE_URL.as_str(),
-            crate::config::BACKEND_PATH.as_str(),
-        ),
+        &format!("storages/{storage_id}"),
         format!("deleting storage {storage_id}"),
         shared_storages,
         loading,
@@ -248,45 +107,29 @@ fn remove_storage(storages: &mut (Vec<Storage>, u64), storage_id: u64) {
     }
 }
 
-/// Sends the request `method` `url`, without body nor result, described by
-/// `what` in the logs, and once the backend did it, applies `update` to the
-/// listed storages of `shared_storages`, if any.
+/// Sends the request `method` to the backend endpoint `path`, without body
+/// nor result, named `what` in the logs, and once the backend did it, applies
+/// `update` to the listed storages of `shared_storages`, if any.
 pub(crate) fn send_and_update_storages(
     method: ehttp::Method,
-    url: String,
+    path: &str,
     what: String,
     shared_storages: SharedStorageAndCountList,
     loading: LoadingCounter,
     update: impl FnOnce(&mut (Vec<Storage>, u64)) + Send + 'static,
 ) {
-    let mut request = ehttp::Request::get(url).with_headers(ehttp::Headers::new(&[(
-        "Authorization",
-        format!("Bearer {}", get_token().unwrap_or_default()).as_str(),
-    )]));
-    request.method = method;
-
-    loading.start();
-
-    elog!(info, what.clone());
-
-    ehttp::fetch(request, move |mayerr_response| {
-        match mayerr_response
-            .map_err(AppError::InternalError)
-            .and_then(|response| crate::api::check_empty_response(&response))
-        {
-            Ok(()) => match shared_storages.lock() {
-                Ok(mut storages) => {
-                    if let Some(storages) = storages.as_mut() {
-                        update(storages);
-                    }
+    fetch(
+        request(method, path),
+        what,
+        loading,
+        check_empty_response,
+        move |()| match shared_storages.lock() {
+            Ok(mut storages) => {
+                if let Some(storages) = storages.as_mut() {
+                    update(storages);
                 }
-                Err(e) => elog!(error, format!("{e}")),
-            },
+            }
             Err(e) => elog!(error, format!("{e}")),
-        }
-
-        loading.done();
-
-        elog!(info, format!("{what} \u{E06C} done"));
-    });
+        },
+    );
 }

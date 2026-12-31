@@ -1,26 +1,8 @@
-use crate::{elog, keycloak::get_token, ui::forms::select2_translations};
-use chimitheque_types::{requestfilter::RequestFilter, symbol::Symbol};
+use crate::ui::forms::select2_translations;
 use egui::{ImageSource, Response, Ui, Vec2};
-use egui_select2::select2::{
-    Configuration, EguiSelect2, SelectItem, SelectItems, SharedSelect2Items,
-};
+use egui_select2::select2::{Configuration, EguiSelect2, SelectItem};
 use rust_i18n::t;
 use std::sync::Arc;
-
-fn build_request(request_filter: &RequestFilter) -> ehttp::Request {
-    ehttp::Request::get(format!(
-        "{}{}products/symbols{request_filter}",
-        crate::config::BACKEND_BASE_URL.as_str(),
-        crate::config::BACKEND_PATH.as_str(),
-    ))
-    .with_headers(ehttp::Headers::new(&[
-        (
-            "Authorization",
-            format!("Bearer {}", get_token().unwrap_or_default()).as_str(),
-        ),
-        ("Content-Type", "application/json; charset=UTF-8;"),
-    ]))
-}
 
 /// The select2 label of the symbol with the pictogram code `code`, e.g.
 /// `[ GHS01 ] explosive`, like the hazard and precautionary statements. An
@@ -89,7 +71,7 @@ pub fn format_suggestion(ui: &mut Ui, selected: bool, select_item: &SelectItem) 
 #[must_use]
 pub fn symbol_select(configuration: Configuration) -> EguiSelect2 {
     let mut select = EguiSelect2::new(
-        Arc::new(load_suggestions),
+        Arc::new(crate::api::suggestions::symbols),
         "",
         None,
         Some(Box::new(format_suggestion)),
@@ -101,62 +83,6 @@ pub fn symbol_select(configuration: Configuration) -> EguiSelect2 {
     .with_translations_fn(select2_translations("select2_hint_symbol"));
     select.selected_item_image = Some(Box::new(|select_item| Some(pictogram(select_item))));
     select
-}
-
-pub fn load_suggestions(
-    shared_suggestions: &SharedSelect2Items,
-    limit: usize,
-    offset: usize,
-    query: &str,
-) {
-    let request = build_request(&RequestFilter {
-        search: Some(query.to_string()),
-        limit: Some(limit),
-        offset: Some(offset),
-        ..Default::default()
-    });
-
-    let shared_suggestions = shared_suggestions.clone();
-
-    ehttp::fetch(request, move |mayerr_response| match mayerr_response {
-        Ok(response) => {
-            // Acquire lock on current suggestions.
-            let mut maybe_current_suggestions = match shared_suggestions.lock() {
-                Ok(locked) => locked,
-                Err(e) => {
-                    elog!(error, e.to_string());
-                    return;
-                }
-            };
-
-            match crate::api::parse_json_response::<(Vec<Symbol>, u64)>(&response) {
-                Ok(response_symbolss_and_count) => {
-                    let items: Vec<SelectItem> = response_symbolss_and_count
-                        .0
-                        .into_iter()
-                        .map(|symbol| SelectItem {
-                            id: symbol.symbol_id,
-                            label: select_label(&symbol.symbol_label),
-                        })
-                        .collect();
-                    let total = match usize::try_from(response_symbolss_and_count.1) {
-                        Ok(total) => total,
-                        Err(e) => {
-                            elog!(error, format!("{e}"));
-                            return;
-                        }
-                    };
-                    *maybe_current_suggestions = Some(SelectItems { items, total });
-                }
-                Err(e) => {
-                    elog!(error, format!("{e}"));
-                }
-            }
-        }
-        Err(e) => {
-            elog!(error, e.clone());
-        }
-    });
 }
 
 #[cfg(test)]
