@@ -6,6 +6,7 @@ use crate::{
         pages::{entity, person, product, pubchem, storage, storelocation},
         state::{Action, Page},
     },
+    utils::first_char,
 };
 use egui::{Margin, Rect, RichText, TextBuffer};
 use egui_phosphor::regular as icons;
@@ -105,10 +106,30 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
                             });
                     }
 
-                    // User info.
+                    // User info, and the logout button on its right, from right
+                    // to left. Without Keycloak, as on the development page,
+                    // there is no session to leave: the button is disabled.
                     if let Ok(maybe_connected_user) = app.get_connected_user()
                         && let Some(connected_user) = maybe_connected_user
                     {
+                        let keycloak_base_url = crate::config::KEYCLOAK_BASE_URL.as_deref();
+                        if ui
+                            .add(
+                                Button::icon(first_char(icons::SIGN_OUT), t!("logout").to_string())
+                                    .outline()
+                                    .accent(elegance::Accent::Blue)
+                                    .disabled_reason(
+                                        keycloak_base_url
+                                            .is_none()
+                                            .then(|| t!("logout_without_keycloak").to_string()),
+                                    ),
+                            )
+                            .clicked()
+                            && let Some(keycloak_base_url) = keycloak_base_url
+                        {
+                            crate::keycloak::logout(keycloak_base_url);
+                        }
+
                         ui.label(connected_user.person_email.clone());
                     }
                 });
