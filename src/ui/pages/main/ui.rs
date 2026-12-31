@@ -17,11 +17,9 @@ use rust_i18n::t;
 /// The height of the logo, left of the menu.
 const LOGO_HEIGHT: f32 = 50.0;
 
-/// The font size, which sizes the icon, and the vertical padding of the
-/// storage scanner button: with them, the button is about as high as the
-/// logo.
-const SCANNER_BUTTON_FONT_SIZE: f32 = 26.0;
-const SCANNER_BUTTON_PADDING: f32 = 8.0;
+/// The size of the icon of the storage scanner button: about the height of
+/// the logo.
+const SCANNER_ICON_SIZE: f32 = 40.0;
 
 pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
     // ui.label(format!(
@@ -165,25 +163,23 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
 
                 ui.add_space(40.0);
 
-                // The storage scanner, left of the menu, on every page. Larger
-                // than the large buttons: about the height of the logo. The
-                // theme sizes the buttons, so a larger one is installed for
-                // it, and the theme restored after it. Its name, shown on hover
-                // as the tooltip of an icon button, is given after the theme is
-                // restored, for the tooltip to have the usual size.
-                let theme = Theme::current(ui.ctx());
-                let mut scanner_theme = theme.clone();
-                scanner_theme.typography.body = SCANNER_BUTTON_FONT_SIZE;
-                scanner_theme.control_padding_y = SCANNER_BUTTON_PADDING;
-                scanner_theme.install(ui.ctx());
-                let scan_button = ui.add(
-                    Button::icon(first_char(icons::QR_CODE), "")
-                        .outline()
-                        .accent(elegance::Accent::Blue)
-                        .size(ButtonSize::Large),
-                );
-                theme.install(ui.ctx());
-                if scan_button.on_hover_text(t!("scanner_open")).clicked() {
+                // The storage scanner, left of the menu, on every page: its
+                // icon alone, about the height of the logo, in the text color
+                // of the theme like the menu (black on the light themes), with
+                // a frame only on hover.
+                let scanner_color = Theme::current(ui.ctx()).palette.text;
+                if ui
+                    .add(
+                        egui::Button::new(
+                            RichText::new(icons::QR_CODE)
+                                .size(SCANNER_ICON_SIZE)
+                                .color(scanner_color),
+                        )
+                        .frame_when_inactive(false),
+                    )
+                    .on_hover_text(t!("scanner_open"))
+                    .clicked()
+                {
                     app.storage_scanner = Some(StorageScanner::start());
                 }
 
