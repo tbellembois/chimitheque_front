@@ -1,13 +1,15 @@
-use chimitheque_types::{permission::ProtectedItem, storage::Storage};
-use egui::{RichText, TextBuffer};
+use chimitheque_types::{permission::ProtectedItem, storage::Storage, unit::Unit};
+use chrono::{DateTime, Utc};
+use egui::{RichText, TextBuffer, Vec2};
 use egui_phosphor::regular as icons;
 use egui_taffy::{TuiBuilderLogic, tui};
-use elegance::{Accent, Button, Theme};
+use elegance::{Accent, Badge, BadgeTone, Button, Theme};
 use rust_i18n::t;
 
 use crate::ui::app::App;
 use crate::ui::components::card::{
-    card_summary_grid_cell, card_summary_grid_style, card_title, card_toggle, grid_field, list_card,
+    card_summary_grid_cell, card_summary_grid_style, card_title, card_toggle, field, grid_field,
+    list_card, optional_field,
 };
 use crate::ui::state::{Action, Page};
 use crate::utils::{first_char, hint_color};
@@ -347,8 +349,140 @@ pub fn render_storage_label(app: &mut App, ui: &mut egui::Ui, storage: &Storage)
                     ui.separator();
                 }
 
-                ui.label(t!("storage_label_details"));
+                render_storage_details(ui, storage, storage_id);
             }
         });
     });
+}
+
+/// Shows the fields of `storage` that its summary does not show, each when it
+/// is set: the identifiers and location, the amounts, the dates, the other
+/// texts, and the QR code.
+fn render_storage_details(ui: &mut egui::Ui, storage: &Storage, storage_id: u64) {
+    // egui gives each horizontal row (a field) the height of a button: fit
+    // the rows to their text instead, as in the product cards, so that all
+    // the fields are evenly spaced.
+    ui.spacing_mut().interact_size.y = 0.0;
+
+    // Identification and location: the summary only shows the store
+    // location name.
+    field(ui, &t!("storage_card_id"), storage_id.to_string());
+    field(
+        ui,
+        &t!("storage_card_store_location"),
+        storage
+            .store_location
+            .store_location_full_path
+            .as_deref()
+            .unwrap_or(&storage.store_location.store_location_name),
+    );
+    optional_field(
+        ui,
+        &t!("create_storage_form_reference"),
+        storage.storage_reference.clone(),
+    );
+    optional_field(
+        ui,
+        &t!("storage_card_supplier"),
+        storage
+            .supplier
+            .as_ref()
+            .map(|supplier| supplier.supplier_label.clone()),
+    );
+
+    // Amounts.
+    optional_field(
+        ui,
+        &t!("create_storage_form_concentration"),
+        amount(
+            storage.storage_concentration,
+            storage.unit_concentration.as_ref(),
+        ),
+    );
+    optional_field(
+        ui,
+        &t!("create_storage_form_number_of_bag"),
+        storage
+            .storage_number_of_bag
+            .map(|number| number.to_string()),
+    );
+    optional_field(
+        ui,
+        &t!("create_storage_form_number_of_carton"),
+        storage
+            .storage_number_of_carton
+            .map(|number| number.to_string()),
+    );
+
+    // Dates of the product, then of the storage record.
+    for (key, date) in [
+        ("create_storage_form_entry_date", storage.storage_entry_date),
+        (
+            "create_storage_form_opening_date",
+            storage.storage_opening_date,
+        ),
+        (
+            "create_storage_form_expiration_date",
+            storage.storage_expiration_date,
+        ),
+        ("create_storage_form_exit_date", storage.storage_exit_date),
+    ] {
+        optional_field(ui, &t!(key), date.map(|date| day(&date)));
+    }
+    field(
+        ui,
+        &t!("storage_card_creation_date"),
+        storage
+            .storage_creation_date
+            .format(t!("date_format").as_str())
+            .to_string(),
+    );
+    optional_field(
+        ui,
+        &t!("storage_card_person"),
+        Some(storage.person.person_email.clone()),
+    );
+
+    optional_field(
+        ui,
+        &t!("create_storage_form_comment"),
+        storage.storage_comment.clone(),
+    );
+
+    if storage.storage_to_destroy {
+        ui.add(Badge::new(
+            t!("create_storage_form_to_destroy").to_string(),
+            BadgeTone::Warning,
+        ));
+    }
+
+    // The QR code of the storage id, a PNG made by the backend.
+    if let Some(qrcode) = &storage.storage_qrcode
+        && !qrcode.is_empty()
+    {
+        ui.label(RichText::new(t!("storage_card_qrcode")).italics());
+        ui.add(
+            egui::Image::from_bytes(
+                format!("bytes://storage_qrcode_{storage_id}.png"),
+                qrcode.clone(),
+            )
+            .fit_to_exact_size(Vec2::splat(STORAGE_QRCODE_SIZE)),
+        );
+    }
+}
+
+/// The size, in points, of the QR code of a storage card.
+const STORAGE_QRCODE_SIZE: f32 = 100.0;
+
+/// The `value` followed by its `unit`, when it is set.
+fn amount(value: Option<f64>, unit: Option<&Unit>) -> Option<String> {
+    value.map(|value| match unit {
+        Some(unit) => format!("{value} {}", unit.unit_label),
+        None => value.to_string(),
+    })
+}
+
+/// The day of `date`, without its time: the storage form only sets days.
+fn day(date: &DateTime<Utc>) -> String {
+    date.format(t!("date_day_format").as_str()).to_string()
 }

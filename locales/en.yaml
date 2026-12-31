@@ -1,6 +1,7 @@
 _version: 1
 
 date_format: "%Y-%m-%d %H:%M"
+date_day_format: "%Y-%m-%d"
 
 version: "version"
 
@@ -229,7 +230,6 @@ pubchem_action_search: "search"
 storage_label_batch_number: "batch #"
 storage_label_barecode: "barecode"
 storage_label_actions: "actions"
-storage_label_details: "other information"
 storage_label_action_edit: "edit"
 storage_label_action_clone: "clone"
 storage_label_action_archive: "archive"
@@ -254,6 +254,11 @@ storage_card_store_location: "store location"
 storage_card_batch_number: "batch number"
 storage_card_modification_date: "modification date"
 storage_card_archive: "archive"
+storage_card_id: "#"
+storage_card_supplier: "supplier"
+storage_card_creation_date: "creation date"
+storage_card_person: "saved by"
+storage_card_qrcode: "QR code"
 
 storage_create: "create a new storage"
 
