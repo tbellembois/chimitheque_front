@@ -112,22 +112,20 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
                     if let Ok(maybe_connected_user) = app.get_connected_user()
                         && let Some(connected_user) = maybe_connected_user
                     {
-                        let keycloak_base_url = crate::config::KEYCLOAK_BASE_URL.as_deref();
+                        let has_keycloak = crate::keycloak::has_keycloak();
                         if ui
                             .add(
                                 Button::icon(first_char(icons::SIGN_OUT), t!("logout").to_string())
                                     .outline()
                                     .accent(elegance::Accent::Blue)
                                     .disabled_reason(
-                                        keycloak_base_url
-                                            .is_none()
+                                        (!has_keycloak)
                                             .then(|| t!("logout_without_keycloak").to_string()),
                                     ),
                             )
                             .clicked()
-                            && let Some(keycloak_base_url) = keycloak_base_url
                         {
-                            crate::keycloak::logout(keycloak_base_url);
+                            crate::keycloak::logout();
                         }
 
                         ui.label(connected_user.person_email.clone());
