@@ -911,6 +911,34 @@ impl CreateProductForm {
         }
     }
 
+    /// Fills the empirical formula in, when it is empty, with the one computed
+    /// from the linear formula, once the linear formula changed from
+    /// `linear_formula_before`. It is computed like a typed new empirical
+    /// formula, and saved as such: the backend reuses an existing one with the
+    /// same label. Nothing is filled in from an invalid linear formula.
+    fn fill_empirical_formula(&mut self, linear_formula_before: Option<&str>) {
+        let Some(linear_formula) = self.create_product_linear_formula_widget.selected.first()
+        else {
+            return;
+        };
+        if Some(linear_formula.label.as_str()) == linear_formula_before
+            || !self
+                .create_product_empirical_formula_widget
+                .selected
+                .is_empty()
+        {
+            return;
+        }
+
+        if let Ok(empirical_formula) = validators::empiricalformula::validate(&linear_formula.label)
+        {
+            self.create_product_empirical_formula_widget.selected = vec![SelectItem {
+                id: None,
+                label: empirical_formula,
+            }];
+        }
+    }
+
     /// Renders the complete create product form UI component.
     /// This function is responsible for:
     /// 1. Calculating and positioning the form container within the application window
@@ -1083,7 +1111,15 @@ impl CreateProductForm {
                                                 self.create_product_linear_formula_widget
                                                     .configuration
                                                     .min_size = egui::vec2(ui.available_width(), 0.0);
+                                                let linear_formula_before = self
+                                                    .create_product_linear_formula_widget
+                                                    .selected
+                                                    .first()
+                                                    .map(|item| item.label.clone());
                                                 self.create_product_linear_formula_widget.ui(ui);
+                                                self.fill_empirical_formula(
+                                                    linear_formula_before.as_deref(),
+                                                );
                                             });
 
                                             // CAS and CE numbers.
@@ -1720,5 +1756,36 @@ mod tests {
                 .configuration
                 .disabled
         );
+    }
+
+    #[test]
+    fn test_fill_empirical_formula() {
+        let mut form = CreateProductForm::new();
+
+        // A new linear formula fills the empty empirical formula in.
+        form.create_product_linear_formula_widget.selected = vec![item(None, "CH3CH2OH")];
+        form.fill_empirical_formula(None);
+        let empirical = &form.create_product_empirical_formula_widget.selected;
+        assert_eq!(empirical.len(), 1);
+        assert_eq!(empirical[0].id, None);
+        assert_eq!(empirical[0].label, "C2H6O");
+
+        // An empirical formula already there is kept.
+        form.create_product_linear_formula_widget.selected = vec![item(Some(3), "H2O")];
+        form.fill_empirical_formula(Some("CH3CH2OH"));
+        assert_eq!(
+            form.create_product_empirical_formula_widget.selected[0].label,
+            "C2H6O"
+        );
+
+        // An unchanged or invalid linear formula fills nothing in.
+        form.create_product_empirical_formula_widget
+            .selected
+            .clear();
+        form.fill_empirical_formula(Some("H2O"));
+        assert_eq!(form.create_product_empirical_formula_widget.selected, []);
+        form.create_product_linear_formula_widget.selected = vec![item(None, "(CH3")];
+        form.fill_empirical_formula(Some("H2O"));
+        assert_eq!(form.create_product_empirical_formula_widget.selected, []);
     }
 }
