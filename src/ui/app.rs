@@ -23,6 +23,7 @@ use crate::types::{
     Permission, PermissionStatus, ProductType, SharedPermissionList, SharedPerson,
     SharedVersionInfo,
 };
+use crate::ui::components::scanner::StorageScanner;
 use crate::ui::domain_state::{
     EntityState, PeopleState, ProductState, PubchemState, StorageState, StoreLocationState,
 };
@@ -82,6 +83,8 @@ pub struct App {
 
     // Borrow storage form.
     pub borrow_storage_form: BorrowStorageForm,
+    /// The dialog that scans the QR code of a storage, while it is open.
+    pub storage_scanner: Option<StorageScanner>,
 
     // Create store location form.
     pub create_store_location_form: CreateStoreLocationForm,
@@ -229,6 +232,7 @@ impl App {
             create_product_form,
             create_storage_form,
             borrow_storage_form,
+            storage_scanner: None,
             create_store_location_form,
             create_entity_form,
             update_person_form,
@@ -300,6 +304,18 @@ impl App {
         false
     }
 
+    /// Shows the storage of id `storage_id`, whose QR code was scanned, with
+    /// the storages of the same barcode, in the storage list, whatever the
+    /// earlier search.
+    pub fn show_scanned_storage(&mut self, storage_id: u64) {
+        self.search_form.reset_filters();
+        self.search_form.reset_pagination();
+        self.search_form.search_storage_id = Some(storage_id);
+        self.storage_state.history_storage_id = None;
+        self.state.action.push_back(Action::GetStorages(false));
+        self.state.active_page = Page::StorageList;
+    }
+
     #[must_use]
     pub fn get_request_filter(&self) -> RequestFilter {
         let hazard_statements: Vec<_> = self
@@ -336,6 +352,7 @@ impl App {
 
         let mut filter = RequestFilter {
             id: self.search_form.search_product_id,
+            storage: self.search_form.search_storage_id,
             offset: Some(self.search_form.search_offset),
             limit: Some(self.search_form.search_limit),
             borrowing: self.search_form.search_product_borrowed,
@@ -439,8 +456,13 @@ impl App {
         filter.order = SortOrder::from(&self.storage_state.storages_order);
         filter.storage_archive = Some(self.storage_state.storages_show_archives);
         // The product id of the search form selects the storages of the
-        // product, not a storage.
+        // product, not a storage, and its storage id the storage, with the
+        // storages of the same barcode, archived or not.
         filter.product = filter.id.take();
+        filter.id = filter.storage.take();
+        if filter.id.is_some() {
+            filter.storage_archive = None;
+        }
         filter
     }
 
@@ -662,6 +684,7 @@ impl eframe::App for App {
 
             self.search_form.search_offset = 0;
             self.search_form.search_product_id = Some(product_id);
+            self.search_form.search_storage_id = None;
             self.state.action.push_back(Action::GetProducts(false));
             self.state.active_page = Page::ProductList;
         }
@@ -702,6 +725,7 @@ impl eframe::App for App {
 
             self.search_form.search_offset = 0;
             self.search_form.search_product_id = product_id;
+            self.search_form.search_storage_id = None;
             self.storage_state.history_storage_id = None;
             self.state.action.push_back(Action::GetStorages(false));
             self.state.active_page = Page::StorageList;

@@ -207,6 +207,7 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                                         label: store_location.store_location_name.clone(),
                                     }];
                                 app.search_form.search_product_id = None;
+                                app.search_form.search_storage_id = None;
                                 app.search_form.search_offset = 0;
                                 app.storage_state.history_storage_id = None;
                                 app.state.action.push_back(Action::GetStorages(false));

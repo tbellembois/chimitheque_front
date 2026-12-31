@@ -28,7 +28,7 @@ rust-i18n = { version = "4", default-features = false }
 serde = { version = "1", default-features = false, features = ["derive"] }
 serde_json = { version = "1.0.158", default-features = false }
 wasm-rs-shared-channel = { version = "0.1.0" }
-web-sys = { version = "0.3.108", features = ["Document", "Window", "Element", "HtmlInputElement", "HtmlAnchorElement", "Blob", "BlobPropertyBag", "Url", "Location"] }
+web-sys = { version = "0.3.108", features = ["Document", "Window", "Element", "HtmlInputElement", "HtmlAnchorElement", "Blob", "BlobPropertyBag", "Url", "Location", "Navigator", "MediaDevices", "MediaStream", "MediaStreamConstraints", "MediaStreamTrack", "HtmlMediaElement", "HtmlVideoElement", "HtmlCanvasElement", "CanvasRenderingContext2d", "ImageData"] }
 wasm-bindgen = "0.2.131"
 js-sys = "0.3.108"
 image  = { version = "0.25" }
@@ -40,6 +40,7 @@ once_cell = "1.21.4"
 rfd = "0.18.0"
 egui-elegance = "0.22.0"
 egui_taffy = "0.17.0"
+rqrr = "0.12.0"
 jiff = { version = "1", default-features = false, features = ["std"] }
 chrono = { version = "0.4", default-features = false }
 
@@ -48,6 +49,10 @@ wasm-bindgen-futures = "0.4.81"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 pollster = "1.0.3"
+
+[dev-dependencies]
+# Draws the storage QR codes the scanner tests decode.
+qrcode = { version = "0.15.0", default-features = false }
 
 [lib]
 crate-type = ["cdylib", "rlib"]

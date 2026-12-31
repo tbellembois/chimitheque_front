@@ -61,6 +61,8 @@ const SELECT_FILTER_KEYS: [&str; 12] = [
 pub enum SearchFilter {
     /// The only product, or the product of the storages, to show.
     Product,
+    /// The only storage, scanned, or the product of this storage, to show.
+    Storage,
     ProductType,
     PartOfName,
     Barecode,
@@ -113,6 +115,10 @@ pub struct SearchForm {
     /// Id of the only product to show, set after a product is created or
     /// updated; cleared by a new search.
     pub search_product_id: Option<u64>,
+    /// Id of the only storage to show, and of the storages with its barcode,
+    /// or of the storage whose product to show, set when its QR code is
+    /// scanned; cleared by a new search.
+    pub search_storage_id: Option<u64>,
 }
 
 impl SearchForm {
@@ -154,6 +160,7 @@ impl SearchForm {
         self.search_offset = 0;
 
         self.search_product_id = None;
+        self.search_storage_id = None;
         self.search_product_type = ProductType::default();
         self.search_part_of_name = String::new();
         self.search_name_widget.clear_selected_items();
@@ -244,6 +251,13 @@ impl SearchForm {
             });
         }
 
+        if let Some(storage_id) = self.search_storage_id {
+            filters.push(ActiveFilter {
+                filter: SearchFilter::Storage,
+                label: filter_label("search_filter_storage", &format!("#{storage_id}")),
+            });
+        }
+
         let product_type = match self.search_product_type {
             ProductType::All => None,
             ProductType::Chemical => Some(t!("search_form_product_type_chemical")),
@@ -324,10 +338,10 @@ impl SearchForm {
 
     /// Removes the `filter` of the search, and shows the results from the
     /// first one. Like any change of the form, a removal also clears the
-    /// product filter.
+    /// product and storage filters.
     pub fn remove_filter(&mut self, filter: SearchFilter) {
         match filter {
-            SearchFilter::Product => (),
+            SearchFilter::Product | SearchFilter::Storage => (),
             SearchFilter::ProductType => self.search_product_type = ProductType::All,
             SearchFilter::PartOfName => self.search_part_of_name.clear(),
             SearchFilter::Barecode => self.search_barecode.clear(),
@@ -345,12 +359,13 @@ impl SearchForm {
             self.search_text_last_edit = None;
         }
         self.search_product_id = None;
+        self.search_storage_id = None;
         self.search_offset = 0;
     }
 
     /// Shows the filters of the search as badges that remove them. The form
-    /// shows them itself when it is expanded: then only the product filter,
-    /// which it does not show, has a badge. The product filter is labelled
+    /// shows them itself when it is expanded: then only the product and
+    /// storage filters, which it does not show, have a badge. The product filter is labelled
     /// with `product_name` when it is known.
     ///
     /// Returns whether a filter was removed, and so the list must be fetched
@@ -359,7 +374,10 @@ impl SearchForm {
         let (filters, labels): (Vec<_>, Vec<_>) = self
             .active_filters(product_name)
             .into_iter()
-            .filter(|filter| !self.is_expanded || filter.filter == SearchFilter::Product)
+            .filter(|filter| {
+                !self.is_expanded
+                    || matches!(filter.filter, SearchFilter::Product | SearchFilter::Storage)
+            })
             .map(|filter| (filter.filter, filter.label))
             .unzip();
 
@@ -524,6 +542,7 @@ impl SearchForm {
             search_product_borrowed: Default::default(),
             search_product_type: ProductType::default(),
             search_product_id: None,
+            search_storage_id: None,
         }
     }
 
@@ -610,6 +629,7 @@ impl SearchForm {
                                     {
                                         self.search_offset = 0;
                                         self.search_product_id = None;
+                                        self.search_storage_id = None;
                                         application_state
                                             .action
                                             .push_back(Action::GetProducts(false));
@@ -842,6 +862,7 @@ impl SearchForm {
             self.search_text_last_edit = None;
             self.search_offset = 0;
             self.search_product_id = None;
+            self.search_storage_id = None;
             let action = if matches!(application_state.active_page, Page::StorageList) {
                 Action::GetStorages(false)
             } else {

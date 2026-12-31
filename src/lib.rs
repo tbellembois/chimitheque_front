@@ -13,6 +13,7 @@
 )]
 mod api;
 pub mod atomic;
+mod camera;
 pub mod config;
 pub mod download;
 mod error;
