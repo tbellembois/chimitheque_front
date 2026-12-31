@@ -1210,6 +1210,8 @@ impl eframe::App for App {
             }
             Err(e) => log::error!("{e}"),
         }
+
+        crate::utils::pointing_hand_on_clickable(ui.ctx());
     }
 }
 

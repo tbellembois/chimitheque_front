@@ -68,3 +68,45 @@ pub fn reload_page() {
         elog!(error, "can not reload the page: {:?}", e);
     }
 }
+
+/// Shows the hand cursor over the widget a click would act on, like a button,
+/// a tab, a checkbox or a link, when no widget chose another cursor, as the
+/// text cursor of a text input. To be called at the end of each frame.
+///
+/// The widgets of `egui_elegance` do not set a cursor. A widget sensing drags
+/// too, like a selectable text, keeps the default cursor, as does a clickable
+/// container of other clickable widgets, like the backdrop and the card of a
+/// modal. The `Ui` that `egui_elegance` wraps each of its buttons in, of the
+/// same size and not clickable, does not make the button a container.
+pub fn pointing_hand_on_clickable(ctx: &egui::Context) {
+    if ctx.output(|output| output.cursor_icon) != egui::CursorIcon::Default {
+        return;
+    }
+
+    let clickable = ctx.viewport(|viewport| {
+        let Some(hit) = viewport.hits.click else {
+            return false;
+        };
+        if !hit.enabled || !hit.sense.senses_click() || hit.sense.senses_drag() {
+            return false;
+        }
+
+        // The hit is in global coordinates: compare the widgets in those of
+        // their layer, as they were laid out in the last frame.
+        let widgets = &viewport.prev_pass.widgets;
+        let Some(rect) = widgets.get(hit.id).map(|widget| widget.rect) else {
+            return false;
+        };
+        !widgets.get_layer(hit.layer_id).any(|widget| {
+            widget.id != hit.id
+                && widget.enabled
+                && widget.sense.senses_click()
+                && widget.rect != rect
+                && rect.contains_rect(widget.rect)
+        })
+    });
+
+    if clickable {
+        ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+}
