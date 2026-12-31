@@ -262,6 +262,9 @@ storage_card_person: "saved by"
 storage_card_qrcode: "QR code"
 
 storage_create: "create a new storage"
+storage_print_labels: "print labels"
+storage_print_labels_too_many: "more than %{max} storages: filter the list to print their labels"
+storage_labels_title: "Chimithèque storage labels"
 
 person_search_hint: "search by email"
 

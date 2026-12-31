@@ -4,6 +4,7 @@ use elegance::{Accent, Button, ButtonSize};
 use rust_i18n::t;
 
 use crate::{
+    labels::MAX_PRINTED_LABELS,
     types::StoragesOrderBy,
     ui::{
         app::App,
@@ -87,6 +88,32 @@ pub fn update(app: &mut App, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                     .clicked()
                 }) {
                     app.state.action.push_back(Action::ExportStorages);
+                }
+
+                // The labels of all the storages of the list, not of a
+                // storage history, up to `MAX_PRINTED_LABELS`: beyond, the list
+                // is to be filtered first.
+                if app.storage_state.history_storage_id.is_none()
+                    && tui.ui(|ui| {
+                        ui.add(
+                            Button::icon_text(
+                                first_char(icons::PRINTER),
+                                t!("storage_print_labels").to_string(),
+                            )
+                            .outline()
+                            .accent(Accent::Blue)
+                            .size(ButtonSize::Medium)
+                            .disabled_reason(
+                                (count > MAX_PRINTED_LABELS).then(|| {
+                                    t!("storage_print_labels_too_many", max = MAX_PRINTED_LABELS)
+                                        .to_string()
+                                }),
+                            ),
+                        )
+                        .clicked()
+                    })
+                {
+                    app.state.action.push_back(Action::PrintStorageLabels);
                 }
 
                 let archives_label = if app.storage_state.storages_show_archives {

@@ -45,6 +45,9 @@ pub struct StorageState {
     pub storages_show_archives: bool,
     pub storage_cards_shown: Vec<u64>,
     pub export_storages: SharedString,
+    /// The storages whose labels to print, all those of the storage list,
+    /// taken by the application once the backend sent them.
+    pub label_storages: SharedStorageAndCountList,
     /// Ids of the storages the backend just created, taken by the application
     /// to show the storages of their product in the storage list.
     pub saved_storage_ids: SharedStorageIds,

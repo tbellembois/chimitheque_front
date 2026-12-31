@@ -1053,6 +1053,20 @@ impl eframe::App for App {
                         self.sender(),
                     );
                 }
+                Action::PrintStorageLabels => {
+                    // The button is disabled beyond the limit; the request is
+                    // limited too.
+                    let mut request_filter = self.build_storages_filter();
+                    request_filter.offset = None;
+                    request_filter.limit = usize::try_from(crate::labels::MAX_PRINTED_LABELS).ok();
+
+                    get_storages(
+                        &request_filter,
+                        Arc::clone(&self.storage_state.label_storages),
+                        false,
+                        self.sender(),
+                    );
+                }
                 Action::GetPeople => {
                     get_people(
                         &RequestFilter {
@@ -1189,6 +1203,17 @@ impl eframe::App for App {
             .person_entities_widget
             .check_loading();
         self.pubchem_state.replaced_product_widget.check_loading();
+
+        // Print the labels of the storages the backend sent.
+        let label_storages = self
+            .storage_state
+            .label_storages
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+        if let Some((storages, _)) = label_storages {
+            crate::labels::print_storage_labels(&storages);
+        }
 
         // Download the exports the backend sent.
         for (export, filename) in [

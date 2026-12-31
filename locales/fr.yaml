@@ -261,6 +261,9 @@ storage_card_person: "enregistré par"
 storage_card_qrcode: "QR code"
 
 storage_create: "créer un nouveau stockage"
+storage_print_labels: "imprimer les étiquettes"
+storage_print_labels_too_many: "plus de %{max} stockages : filtrez la liste pour imprimer leurs étiquettes"
+storage_labels_title: "étiquettes des stockages Chimithèque"
 
 person_search_hint: "rechercher par email"
 

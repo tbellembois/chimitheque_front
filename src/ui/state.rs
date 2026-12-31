@@ -37,6 +37,8 @@ pub enum Action {
     GetPeople,
     ExportProducts,
     ExportStorages,
+    /// Prints the labels of the storages of the storage list, all of them.
+    PrintStorageLabels,
     CreateProduct(Box<chimitheque_types::product::Product>),
     UpdateProduct(Box<chimitheque_types::product::Product>),
     CreateStorage {

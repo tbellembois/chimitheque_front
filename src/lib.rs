@@ -18,6 +18,7 @@ pub mod config;
 pub mod download;
 mod error;
 mod keycloak;
+mod labels;
 pub mod logger;
 mod types;
 pub mod ui;
