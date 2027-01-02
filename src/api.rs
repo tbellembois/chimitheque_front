@@ -5,7 +5,7 @@
 //! logged; their answer is given to a callback, and their errors are logged.
 
 use crate::{
-    config::{BACKEND_BASE_URL, BACKEND_PATH},
+    config::BACKEND_URL,
     elog,
     error::apperror::AppError,
     keycloak::get_token,
@@ -28,11 +28,7 @@ pub(crate) mod symbol;
 /// A request `method` to the backend endpoint `path`, e.g. `entities/1`, as
 /// the connected user.
 pub(crate) fn request(method: ehttp::Method, path: &str) -> ehttp::Request {
-    let url = format!(
-        "{}{}{path}",
-        BACKEND_BASE_URL.as_str(),
-        BACKEND_PATH.as_str()
-    );
+    let url = format!("{}{path}", BACKEND_URL.as_str());
     let authorization = format!("Bearer {}", get_token().unwrap_or_default());
     let mut request = ehttp::Request::get(url)
         .with_headers(ehttp::Headers::new(&[("Authorization", &authorization)]));

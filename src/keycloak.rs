@@ -13,28 +13,26 @@ pub fn get_token() -> Option<String> {
     token.as_string()
 }
 
-pub fn get_backend_base_url() -> String {
-    let Some(window) = window() else {
-        return "http://127.0.0.1:8083".to_string();
-    };
+/// The URL of the backend used when the page does not give one, e.g. for the
+/// native application.
+const DEFAULT_BACKEND_URL: &str = "http://127.0.0.1:8083/";
 
-    let value = js_sys::Reflect::get(&window, &JsValue::from_str("chimitheque_backend_base_url"))
-        .unwrap_or_default();
+/// The URL of the backend, ending with a `/`: `backend_url` of the settings
+/// of the page, `window.chimitheque_config`, set by `config.js`. Either a path
+/// of the same origin, e.g. `/api/` behind the reverse proxy, or a full URL,
+/// e.g. `http://127.0.0.1:8083/` on the development server.
+pub fn get_backend_url() -> String {
+    let backend_url = window()
+        .and_then(|window| window.get("chimitheque_config"))
+        .and_then(|config| js_sys::Reflect::get(&config, &JsValue::from_str("backend_url")).ok())
+        .and_then(|backend_url| backend_url.as_string())
+        .unwrap_or_else(|| DEFAULT_BACKEND_URL.to_string());
 
-    value
-        .as_string()
-        .unwrap_or_else(|| "http://127.0.0.1:8083".to_string())
-}
-
-pub fn get_backend_path() -> String {
-    let Some(window) = window() else {
-        return "/".to_string();
-    };
-
-    let value = js_sys::Reflect::get(&window, &JsValue::from_str("chimitheque_backend_path"))
-        .unwrap_or_default();
-
-    value.as_string().unwrap_or_else(|| "/".to_string())
+    if backend_url.ends_with('/') {
+        backend_url
+    } else {
+        format!("{backend_url}/")
+    }
 }
 
 /// Whether the page has a `keycloak` object, the keycloak-js adapter that
